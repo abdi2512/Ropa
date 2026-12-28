@@ -91,7 +91,7 @@ async function classify(url){
  for(const r of await clip(url,{top_k:8})){const m=map.find(x=>x[1].test(r.label));if(m)return m[0]}}
 const PROMPT='Recrea esta misma prenda como foto de catálogo de tienda: vista frontal, extendida y simétrica, sin arrugas, sin manos ni personas, luz suave y fondo blanco puro, formato cuadrado. Conserva exactamente el color, la forma, la tela, el estampado y los logos. No inventes detalles.';
 async function gemini(model,url,text){
- const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.key},body:JSON.stringify({contents:[{parts:[{text},{inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}}]}]})});
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.gkey},body:JSON.stringify({contents:[{parts:[{text},{inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}}]}]})});
  const j=await r.json();if(!r.ok)throw Error(j.error?.message||r.status);return j.candidates?.[0]?.content?.parts||[]}
 async function fit(blob){const c=await toCanvas(blob),o=canvas(800,800),g=o.getContext('2d'),k=800/Math.max(c.width,c.height);g.fillStyle='#fff';g.fillRect(0,0,800,800);g.drawImage(c,400-c.width*k/2,400-c.height*k/2,c.width*k,c.height*k);return o.toDataURL('image/jpeg',.88)}
 async function addPhotos(files){
@@ -110,7 +110,7 @@ async function addPhotos(files){
   it.name=autoName(it.kind,it.color);
   D.items.push(it);save(); // se guarda antes de analizar
   if(localStorage.tipo!=='0'){say('Identificando la prenda…',0);localStorage.busy='tipo';let k;
-   try{if(localStorage.key)k=(await gemini('gemini-3.8-flash',it.img,'Responde solo con una opción de esta lista que describa la prenda: '+Object.keys(PR).join(', '))).map(p=>p.text||'').join('').trim()}catch(e){}
+   try{if(localStorage.gkey)k=(await gemini('gemini-3.8-flash',it.img,'Responde solo con una opción de esta lista que describa la prenda: '+Object.keys(PR).join(', '))).map(p=>p.text||'').join('').trim()}catch(e){}
    try{if(!PR[k])k=await classify(it.img)}catch(e){}
    if(PR[k]){it.kind=k;it.cat=PR[k];it.name=autoName(k,it.color);save()}else how+='. No reconocí la prenda: elígela tú';
    delete localStorage.busy}
@@ -121,7 +121,7 @@ const opts=(a,v)=>a.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join(
 function edit(it,raw){return new Promise(done=>{
  const old=D.items.find(i=>i.id===it.id);it.kind||=DEF[it.cat];
  dlg.innerHTML=`<img id="pv" src="${it.img}" alt="Prenda">
- <div class="row"><button class="p" id="gen3">Recrear como catálogo</button><label class="btn">Cambiar foto<input id="rep" type="file" accept="image/*" hidden></label><button id="cp">Copiar instrucción</button>${raw?'<button id="raw">Usar sin recorte</button>':''}</div><p id="st" role="status"></p>
+ <div class="row"><button class="p" id="send">Recrear con Gemini (gratis)</button><label class="btn">Cambiar foto<input id="rep" type="file" accept="image/*" hidden></label>${raw?'<button id="raw">Usar sin recorte</button>':''}</div><p id="st" role="status"></p>
  <label>Prenda<select id="k">${opts(Object.keys(PR),it.kind)}</select></label>
  <label>Color<select id="co">${opts(Object.keys(COLS),it.color)}</select></label>
  <label>Nombre<input id="n" value="${esc(it.name||autoName(it.kind,it.color))}"></label>
@@ -130,13 +130,11 @@ function edit(it,raw){return new Promise(done=>{
  const show=u=>$('#pv').src=it.img=u, st=t=>$('#st').textContent=t;
  $('#k').onchange=$('#co').onchange=()=>$('#n').value=autoName($('#k').value,$('#co').value);
  if(raw)$('#raw').onclick=()=>show(raw);
- $('#cp').onclick=()=>navigator.clipboard.writeText(PROMPT).then(()=>st('Instrucción copiada'),()=>st('No pude copiarla'));
  $('#rep').onchange=async e=>{if(e.target.files[0])show(await fit(e.target.files[0]))};
- $('#gen3').onclick=async e=>{const b=e.target;if(!localStorage.key)return st('Falta tu clave de Google en Ajustes. Sin clave: usa Copiar instrucción y la app Gemini.');
-  b.disabled=true;st('Recreando la prenda…');
-  try{const p=(await gemini('gemini-nano-banana-2.1',it.img,PROMPT)).find(p=>p.inlineData);if(!p)throw Error('No devolvió imagen');
-   show(await fit(await(await fetch(`data:${p.inlineData.mimeType};base64,${p.inlineData.data}`)).blob()));st('Compara con tu prenda. Si no es fiel, toca Cancelar.')}
-  catch(x){st('No se pudo: '+x.message)}b.disabled=false};
+ $('#send').onclick=()=>{navigator.clipboard?.writeText(PROMPT).catch(()=>{});
+  const f=new File([Uint8Array.from(atob(it.img.split(',')[1]),c=>c.charCodeAt(0))],'prenda.jpg',{type:'image/jpeg'});
+  st('Instrucción copiada. En Gemini pégala, guarda la imagen y vuelve a tocar Cambiar foto.');
+  if(navigator.canShare?.({files:[f]}))navigator.share({files:[f],text:PROMPT}).catch(()=>{});else st('Instrucción copiada. Abre Gemini y adjunta la foto de la prenda.')};
  $('#ok').onclick=()=>{Object.assign(it,{name:$('#n').value,kind:$('#k').value,cat:PR[$('#k').value],color:$('#co').value,season:$('#s').value});const n=D.items.findIndex(i=>i.id===it.id);if(n<0)D.items.push(it);else D.items[n]=it;save();dlg.close()};
  $('#no').onclick=()=>dlg.close();
  if(old)$('#del').onclick=e=>{if(e.target.dataset.sure){D.items=D.items.filter(i=>i.id!==it.id);save();dlg.close()}else{e.target.dataset.sure=1;e.target.textContent='Toca otra vez para eliminar'}};
@@ -183,8 +181,8 @@ function render(){
  if(tab==='Ajustes')h+=`<p>Tus prendas se guardan en este teléfono. Haz una copia de vez en cuando: si borras los datos de Safari, se pierden.</p>
   <p><label><input type="checkbox" id="bgai" ${localStorage.bg!=='0'?'checked':''}> Quitar el fondo con IA </label></p>
   <p><label><input type="checkbox" id="ai" ${localStorage.tipo!=='0'?'checked':''}> Identificar el tipo de prenda con IA </label></p>
-  <label>Clave de Google (Gemini), opcional y de pago<br><input id="key" type="password" value="${esc(localStorage.key||'')}" style="width:100%"></label>
-  <p>Con clave, la foto de la prenda se envía a Google para recrearla e identificarla.</p>
+  <label>Clave gratis de Google, opcional (sin activar facturación)<br><input id="key" type="password" value="${esc(localStorage.gkey||'')}" style="width:100%"></label>
+  <p>Con clave, la foto de la prenda se envía a Google para identificarla mejor.</p>
   <div class="row"><button id="exp">Guardar copia</button><label class="btn">Restaurar copia<input id="imp" type="file" accept=".json" hidden></label></div>`;
  app.innerHTML=h}
 
@@ -203,13 +201,15 @@ document.onchange=async e=>{const t=e.target;
  if(t.id==='f'){filter=t.value;render()}
  if(t.id==='se'){season=t.value}
  if(t.id==='add'&&t.value){mark(sel,[t.value]);render()}
- if(t.id==='key')localStorage.key=t.value.trim();
+ if(t.id==='key')localStorage.gkey=t.value.trim();
  if(t.id==='bgai')localStorage.bg=t.checked?'1':'0';
  if(t.id==='ai')localStorage.tipo=t.checked?'1':'0';
  if(t.id==='imp')try{const n=JSON.parse(await t.files[0].text());
   if(!n.uses||!n.items.every(i=>/^data:image\/jpeg;base64,[\w+\/=]+$/.test(i.img)))throw 0;D=n;save();say('Copia restaurada')}catch{say('Ese archivo no es una copia válida')}};
 
 const icon=canvas(180,180),g=icon.getContext('2d');g.fillStyle='#2746d8';g.fillRect(0,0,180,180);g.font='100px sans-serif';g.textAlign='center';g.fillText('👕',90,125);$('#ic').href=icon.toDataURL();
+if(!localStorage.gkey&&localStorage.getItem('key'))localStorage.gkey=localStorage.getItem('key');
+localStorage.removeItem('key');
 render();
 if(localStorage.busy){localStorage[localStorage.busy]='0';delete localStorage.busy;say('La IA cerró la app, así que desactivé ese paso. Revisa tu armario.',8000)}
 </script></body></html>
