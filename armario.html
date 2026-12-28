@@ -84,18 +84,26 @@ async function removeAI(c){const m=await import('https://esm.sh/@imgly/backgroun
  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
  return toCanvas(await m.removeBackground(blob,{model:'isnet_quint8'}))}
 async function classify(url){
- const L={'a shirt, t-shirt or blouse':'Superior','pants, shorts or a skirt':'Inferior','a dress':'Vestido','shoes':'Calzado','a jacket or coat':'Abrigo','a bag, hat or accessory':'Accesorio'};
- if(!clip){const t=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');clip=await t.pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{dtype:'q8'})}
- return L[(await clip(url,Object.keys(L)))[0].label]}
-
+ if(!clip){const t=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');clip=await t.pipeline('image-classification','onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',{dtype:'fp32'})}
+ const map=[['Calzado',/shoe|sandal|boot|loafer|clog/i],['Abrigo',/coat|cloak|poncho|cardigan|sweatshirt|suit of clothes|^suit/i],['Vestido',/gown|sarong|overskirt|hoopskirt/i],['Inferior',/jean|skirt|trunks|pajama/i],['Superior',/jersey|t-shirt|brassiere|maillot/i],['Accesorio',/bag|backpack|purse|hat|sunglass|wallet|tie\b|sock|mitten|scarf|stole|cap\b/i]];
+ for(const r of await clip(url,{top_k:8})){const m=map.find(x=>x[1].test(r.label));if(m)return m[0]}}
 async function addPhotos(files){
  for(const f of files){
   const orig=await toCanvas(f);let cut,how;
-  say('Quitando el fondo con IA. La primera vez tarda por la descarga…',0);
-  try{cut=await removeAI(orig);how='Fondo quitado con IA'}
-  catch(e){cut=simpleCut(await toCanvas(f));how='La IA no cargó: usé el recorte simple (funciona con fondo liso)'}
+  const px=orig.getContext('2d').getImageData(0,0,orig.width,orig.height).data;
+  let clear=0;for(let p=3;p<px.length;p+=4)if(px[p]<128)clear++;
+  if(clear>px.length/80){cut=orig;how='Foto ya recortada: le puse fondo blanco'}
+  else if(localStorage.bg!=='0'){
+   say('Quitando el fondo con IA. La primera vez tarda…',0);localStorage.busy='bg';
+   try{cut=await removeAI(orig);how='Fondo quitado con IA'}
+   catch(e){cut=simpleCut(await toCanvas(f));how='La IA no cargó: usé el recorte simple'}
+   delete localStorage.busy}
+  else{cut=simpleCut(await toCanvas(f));how='Usé el recorte simple'}
   const it={id:crypto.randomUUID?.()||String(Date.now()),name:'',cat:'Superior',season:SEAS[0],tags:'',...catalog(cut)};
-  if(localStorage.clip==='1'){say('Identificando la prenda…',0);try{it.cat=await classify(it.img)}catch(e){how+='. No pude identificar el tipo'}}
+  D.items.push(it);save(); // se guarda antes de analizar
+  if(localStorage.tipo!=='0'){say('Identificando la prenda…',0);localStorage.busy='tipo';
+   try{const c=await classify(it.img);if(c)it.cat=c;else how+='. No reconocí el tipo: elígelo tú';save()}catch(e){how+='. No pude identificar el tipo: elígelo tú'}
+   delete localStorage.busy}
   say(how,5000);
   await edit(it,catalog(orig).img)
  }}
@@ -152,7 +160,8 @@ function render(){
   const used=D.items.filter(i=>D.uses[sel]?.includes(i.id));
   h+=`</div><h2>${sel.split('-').reverse().join('/')}</h2><div class="grid">${used.map(card).join('')}</div><div class="row">${sel<=today()?'<select id="add"><option value="">Añadir prenda usada…</option>'+D.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name||i.cat+' '+i.color)}</option>`).join('')+'</select>':''}${used.length?'<button id="clr">Borrar este día</button>':''}</div>`}
  if(tab==='Ajustes')h+=`<p>Tus fotos se guardan solo en este teléfono. Haz una copia de vez en cuando: si borras los datos de Safari, se pierden.</p>
-  <p><label><input type="checkbox" id="ai" ${localStorage.clip==='1'?'checked':''}> Identificar el tipo de prenda con IA (descarga grande; usa Wi-Fi)</label></p>
+  <p><label><input type="checkbox" id="bgai" ${localStorage.bg!=='0'?'checked':''}> Quitar el fondo con IA </label></p>
+  <p><label><input type="checkbox" id="ai" ${localStorage.tipo!=='0'?'checked':''}> Identificar el tipo de prenda con IA </label></p>
   <div class="row"><button id="exp">Guardar copia</button><label class="btn">Restaurar copia<input id="imp" type="file" accept=".json" hidden></label></div>`;
  app.innerHTML=h}
 
@@ -171,10 +180,12 @@ document.onchange=async e=>{const t=e.target;
  if(t.id==='f'){filter=t.value;render()}
  if(t.id==='se'){season=t.value}
  if(t.id==='add'&&t.value){mark(sel,[t.value]);render()}
- if(t.id==='ai')localStorage.clip=t.checked?'1':'0';
+ if(t.id==='bgai')localStorage.bg=t.checked?'1':'0';
+ if(t.id==='ai')localStorage.tipo=t.checked?'1':'0';
  if(t.id==='imp')try{const n=JSON.parse(await t.files[0].text());
   if(!n.uses||!n.items.every(i=>/^data:image\/jpeg;base64,[\w+\/=]+$/.test(i.img)))throw 0;D=n;save();say('Copia restaurada')}catch{say('Ese archivo no es una copia válida')}};
 
 const icon=canvas(180,180),g=icon.getContext('2d');g.fillStyle='#2746d8';g.fillRect(0,0,180,180);g.font='100px sans-serif';g.textAlign='center';g.fillText('👕',90,125);$('#ic').href=icon.toDataURL();
 render();
+if(localStorage.busy){localStorage[localStorage.busy]='0';delete localStorage.busy;say('La IA cerró la app, así que desactivé ese paso. Revisa tu armario.',8000)}
 </script></body></html>
