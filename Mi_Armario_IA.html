@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mi Armario IA</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter (similar a San Francisco de iOS) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f2f2f7;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Ocultar barra de scroll en filtros horizontales */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Efecto cristal iOS */
+        .ios-blur {
+            background-color: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        /* Animaciones suaves */
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pulse-soft {
+            animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulseSoft {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        /* Safe area para iPhone */
+        .pb-safe {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom));
+        }
+    </style>
+</head>
+<body class="text-slate-900 antialiased min-h-screen flex justify-center bg-[#e5e5ea] sm:py-6">
+
+    <!-- Contenedor principal estilo iPhone (centrado en escritorio) -->
+    <div class="w-full max-w-[430px] bg-[#f2f2f7] min-h-screen sm:min-h-[844px] sm:max-h-[90vh] sm:rounded-[40px] sm:shadow-2xl sm:border-[6px] sm:border-slate-900/5 relative flex flex-col overflow-hidden">
+
+        <!-- Encabezado superior fijo -->
+        <header class="ios-blur sticky top-0 z-30 border-b border-black/5 px-5 pt-4 pb-3 flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
+                    <span>Mi Armario</span>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">IA</span>
+                </h1>
+                <p id="headerSubtitle" class="text-xs text-slate-500 font-medium mt-0.5">Cargando tu colección...</p>
+            </div>
+            <!-- Botón discreto de estado de sincronización en la nube -->
+            <button id="syncStatusBtn" type="button" title="Estado de la nube" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-sm border border-black/5 text-xs font-medium text-slate-600 active:scale-95 transition">
+                <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                <span id="syncLabel">Conectando</span>
+            </button>
+        </header>
+
+        <!-- Área de contenido desplazable -->
+        <main class="flex-1 overflow-y-auto px-4 pt-4 pb-28 no-scrollbar">
+
+            <!-- ================= PESTAÑA 1: ARMARIO ================= -->
+            <section id="view-armario" class="fade-in">
+                <!-- Buscador -->
+                <div class="relative mb-3">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input id="searchInput" type="text" placeholder="Buscar prenda, color o estilo..." class="w-full pl-10 pr-4 py-2.5 bg-white rounded-2xl text-sm shadow-sm border border-black/5 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 transition">
+                </div>
+
+                <!-- Filtros por categoría -->
+                <div id="categoryFilters" class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2">
+                    <!-- Se llena dinámicamente con JS -->
+                </div>
+
+                <!-- Estado vacío -->
+                <div id="emptyWardrobe" class="hidden flex-col items-center justify-center text-center py-14 px-6 bg-white rounded-3xl shadow-sm border border-black/5 mt-2">
+                    <div class="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+                        <i data-lucide="shirt" class="w-8 h-8"></i>
+                    </div>
+                    <h2 class="text-lg font-semibold text-slate-900 mb-1">Tu armario está vacío</h2>
+                    <p class="text-sm text-slate-500 mb-6 max-w-[260px]">Toma una foto a tu ropa y la IA la limpiará con fondo blanco para que crees outfits increíbles.</p>
+                    <button id="goToScanBtn" type="button" class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-md active:scale-95 transition flex items-center gap-2">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        Escanear primera prenda
+                    </button>
+                </div>
+
+                <!-- Cuadrícula de prendas -->
+                <div id="garmentGrid" class="grid grid-cols-2 gap-3">
+                    <!-- Tarjetas de prendas -->
+                </div>
+            </section>
+
+            <!-- ================= PESTAÑA 2: ESCANEAR ================= -->
+            <section id="view-escanear" class="hidden fade-in">
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-black/5 mb-4">
+                    <h2 class="text-base font-bold text-slate-900 mb-1">Digitalizar prenda</h2>
+                    <p class="text-xs text-slate-500 mb-4">Sube o toma una foto. La IA quitará el fondo, planchará las arrugas y detectará los detalles.</p>
+
+                    <!-- Selector de imagen -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="cursor-pointer flex flex-col items-center justify-center gap-2 py-5 px-3 rounded-2xl bg-slate-900 text-white active:scale-95 transition shadow-sm">
+                            <i data-lucide="camera" class="w-6 h-6"></i>
+                            <span class="text-xs font-semibold">Tomar foto</span>
+                            <input id="cameraInput" type="file" accept="image/*" capture="environment" class="hidden">
+                        </label>
+                        <label class="cursor-pointer flex flex-col items-center justify-center gap-2 py-5 px-3 rounded-2xl bg-slate-100 text-slate-800 hover:bg-slate-200 active:scale-95 transition">
+                            <i data-lucide="image-plus" class="w-6 h-6"></i>
+                            <span class="text-xs font-semibold">Subir galería</span>
+                            <input id="galleryInput" type="file" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Estado de carga IA -->
+                <div id="scanLoading" class="hidden bg-white rounded-3xl p-8 shadow-sm border border-black/5 text-center mb-4">
+                    <div class="w-12 h-12 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin mx-auto mb-4"></div>
+                    <p id="scanLoadingTitle" class="text-sm font-semibold text-slate-900">Eliminando fondo y arrugas con IA...</p>
+                    <p id="scanLoadingSub" class="text-xs text-slate-500 mt-1">Analizando estilo, color y patrón</p>
+                </div>
+
+                <!-- Resultado / Revisión de prenda escaneada -->
+                <div id="scanPreviewCard" class="hidden bg-white rounded-3xl p-5 shadow-sm border border-black/5 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full flex items-center gap-1">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Foto mejorada
+                        </span>
+                        <button id="toggleCompareBtn" type="button" class="text-xs font-medium text-indigo-600 hover:underline">Ver original</button>
+                    </div>
+
+                    <!-- Imagen con fondo blanco puro -->
+                    <div class="w-full aspect-square bg-white rounded-2xl border border-slate-100 overflow-hidden flex items-center justify-center relative shadow-inner">
+                        <img id="scanResultImg" src="" alt="Prenda mejorada" class="w-full h-full object-contain p-3">
+                    </div>
+
+                    <!-- Formulario editable de metadatos -->
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Nombre de la prenda</label>
+                            <input id="metaNombre" type="text" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Categoría</label>
+                                <select id="metaCategoria" class="w-full px-3 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                                    <option value="Parte superior">Parte superior</option>
+                                    <option value="Parte inferior">Parte inferior</option>
+                                    <option value="Calzado">Calzado</option>
+                                    <option value="Abrigos">Abrigos</option>
+                                    <option value="Accesorios">Accesorios</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Color principal</label>
+                                <input id="metaColor" type="text" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Estilo</label>
+                                <input id="metaEstilo" type="text" placeholder="Ej. Casual, Elegante" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Temporada</label>
+                                <input id="metaTemporada" type="text" placeholder="Ej. Todo el año" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Patrón / Detalle</label>
+                            <input id="metaPatron" type="text" placeholder="Ej. Liso, Rayas" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2.5 pt-2">
+                        <button id="cancelScanBtn" type="button" class="flex-1 py-3 rounded-2xl bg-slate-100 text-slate-700 text-sm font-semibold active:scale-95 transition">Descartar</button>
+                        <button id="saveGarmentBtn" type="button" class="flex-[2] py-3 rounded-2xl bg-indigo-600 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 active:scale-95 transition flex items-center justify-center gap-2">
+                            <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                            Guardar en armario
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= PESTAÑA 3: OUTFITS ================= -->
+            <section id="view-outfits" class="hidden fade-in space-y-4">
+                <!-- Generador -->
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-black/5">
+                    <h2 class="text-base font-bold text-slate-900 mb-1">Estilista IA</h2>
+                    <p class="text-xs text-slate-500 mb-4">Elige una ocasión o prenda base para crear combinaciones con tu ropa real.</p>
+
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Ocasión</label>
+                    <div id="occasionPills" class="flex flex-wrap gap-2 mb-4">
+                        <!-- Pills de ocasión -->
+                    </div>
+
+                    <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Prenda base (opcional)</label>
+                    <select id="baseGarmentSelect" class="w-full px-3.5 py-2.5 bg-slate-50 rounded-xl text-sm border border-slate-200 mb-4 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+                        <option value="">Cualquiera (sorpréndeme)</option>
+                    </select>
+
+                    <button id="generateOutfitBtn" type="button" class="w-full py-3.5 rounded-2xl bg-slate-900 text-white text-sm font-semibold shadow-md active:scale-95 transition flex items-center justify-center gap-2">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        Crear outfit ideal
+                    </button>
+                </div>
+
+                <!-- Estado de carga de Outfit -->
+                <div id="outfitLoading" class="hidden bg-white rounded-3xl p-8 shadow-sm border border-black/5 text-center">
+                    <div class="w-10 h-10 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin mx-auto mb-3"></div>
+                    <p class="text-sm font-semibold text-slate-900">Creando outfit ideal...</p>
+                    <p class="text-xs text-slate-500 mt-1">Aplicando teoría del color y proporciones</p>
+                </div>
+
+                <!-- Resultado de Outfit generado -->
+                <div id="generatedOutfitContainer" class="hidden space-y-4">
+                    <!-- Se renderiza dinámicamente -->
+                </div>
+
+                <!-- Outfits guardados en favoritos -->
+                <div class="pt-2">
+                    <div class="flex items-center justify-between mb-3 px-1">
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <i data-lucide="heart" class="w-4 h-4 text-rose-500 fill-rose-500"></i>
+                            Mis favoritos
+                        </h3>
+                        <span id="savedOutfitsCount" class="text-xs text-slate-500 font-medium">0</span>
+                    </div>
+                    <div id="savedOutfitsList" class="space-y-3">
+                        <p class="text-xs text-slate-400 text-center py-6 bg-white/60 rounded-2xl border border-dashed border-slate-200">Aún no has guardado outfits favoritos.</p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Barra de navegación inferior fija tipo iOS Tab Bar -->
+        <nav class="ios-blur fixed bottom-0 w-full max-w-[430px] border-t border-black/5 px-6 pt-2 pb-safe flex items-center justify-around z-30">
+            <button data-tab="armario" type="button" class="nav-tab flex flex-col items-center gap-1 px-4 py-1 text-indigo-600 transition">
+                <i data-lucide="layout-grid" class="w-6 h-6"></i>
+                <span class="text-[10px] font-semibold">Armario</span>
+            </button>
+            <button data-tab="escanear" type="button" class="nav-tab flex flex-col items-center gap-1 px-4 py-1 text-slate-400 transition">
+                <div class="w-11 h-11 -mt-5 rounded-full bg-slate-900 text-white shadow-lg flex items-center justify-center border-4 border-[#f2f2f7]">
+                    <i data-lucide="camera" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[10px] font-semibold">Escanear</span>
+            </button>
+            <button data-tab="outfits" type="button" class="nav-tab flex flex-col items-center gap-1 px-4 py-1 text-slate-400 transition">
+                <i data-lucide="sparkles" class="w-6 h-6"></i>
+                <span class="text-[10px] font-semibold">Outfits</span>
+            </button>
+        </nav>
+
+        <!-- Modal de detalle de prenda -->
+        <div id="garmentModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white w-full max-w-[430px] rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl fade-in max-h-[90vh] overflow-y-auto">
+                <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto mb-4 sm:hidden"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <span id="modalCategory" class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full"></span>
+                        <h3 id="modalTitle" class="text-lg font-bold text-slate-900 mt-1.5"></h3>
+                    </div>
+                    <button id="closeModalBtn" type="button" class="p-2 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="w-full aspect-square bg-white rounded-2xl border border-slate-100 overflow-hidden mb-4 flex items-center justify-center">
+                    <img id="modalImg" src="" alt="" class="w-full h-full object-contain p-4">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 mb-5 text-xs">
+                    <div class="bg-slate-50 p-3 rounded-xl">
+                        <span class="text-slate-400 block mb-0.5">Color</span>
+                        <span id="modalColor" class="font-semibold text-slate-800"></span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl">
+                        <span class="text-slate-400 block mb-0.5">Estilo</span>
+                        <span id="modalStyle" class="font-semibold text-slate-800"></span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl">
+                        <span class="text-slate-400 block mb-0.5">Temporada</span>
+                        <span id="modalSeason" class="font-semibold text-slate-800"></span>
+                    </div>
+                    <div class="bg-slate-50 p-3 rounded-xl">
+                        <span class="text-slate-400 block mb-0.5">Patrón</span>
+                        <span id="modalPattern" class="font-semibold text-slate-800"></span>
+                    </div>
+                </div>
+                <button id="deleteGarmentBtn" type="button" class="w-full py-3 rounded-2xl bg-rose-50 text-rose-600 text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-2">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    Eliminar prenda
+                </button>
+            </div>
+        </div>
+
+        <!-- Toast de notificaciones (reemplaza alert()) -->
+        <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 max-w-[90%] text-center">
+            <span id="toastMsg"></span>
+        </div>
+
+        <!-- Modal de estado de la nube -->
+        <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-5">
+            <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl fade-in">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i>
+                        Sincronización en la nube
+                    </h3>
+                    <button id="closeCloudModalBtn" type="button" class="p-1.5 rounded-full bg-slate-100 text-slate-500">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <p id="cloudModalText" class="text-xs text-slate-600 leading-relaxed mb-3">Tus prendas y outfits favoritos se guardan automáticamente para que puedas verlos desde cualquier dispositivo.</p>
+                <div class="bg-slate-50 rounded-xl p-3 text-[11px] text-slate-500 space-y-1">
+                    <div><strong class="text-slate-700">Estado:</strong> <span id="cloudStatusDetail">Conectando...</span></div>
+                    <div class="truncate"><strong class="text-slate-700">ID de sesión:</strong> <span id="cloudUserId">-</span></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Lógica de la aplicación + Firebase + Gemini API -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // CONFIGURACIÓN Y ESTADO GLOBAL
+        // ==========================================
+        const CATEGORIES = ["Todas", "Parte superior", "Parte inferior", "Calzado", "Abrigos", "Accesorios"];
+        const OCCASIONS = ["Casual", "Trabajo", "Fiesta", "Deporte", "Cita", "Diario"];
+
+        let db = null;
+        let auth = null;
+        let currentUserId = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'mi-armario-ia-default';
+        let cloudReady = false;
+
+        let garments = [];
+        let savedOutfits = [];
+        let activeCategory = "Todas";
+        let selectedOccasion = "Casual";
+        let activeModalGarmentId = null;
+
+        // Estado del escáner
+        let currentOriginalDataUrl = null;
+        let currentEnhancedDataUrl = null;
+        let showingOriginal = false;
+
+        // Clave API (Canvas la inyecta automáticamente cuando se deja vacía)
+        const apiKey = "";
+
+        // Inicializar iconos
+        lucide.createIcons();
+
+        // ==========================================
+        // UTILIDADES UI
+        // ==========================================
+        function showToast(msg, duration = 2800) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), duration);
+        }
+
+        function setSyncStatus(state, label, detail) {
+            const dot = document.getElementById('syncDot');
+            const lbl = document.getElementById('syncLabel');
+            const det = document.getElementById('cloudStatusDetail');
+            lbl.textContent = label;
+            det.textContent = detail;
+            dot.className = 'w-2 h-2 rounded-full ' + (
+                state === 'ok' ? 'bg-emerald-500' :
+                state === 'error' ? 'bg-rose-500' : 'bg-amber-400 pulse-soft'
+            );
+        }
+
+        // Redimensionar imagen en cliente para no exceder límites de Firestore (1MB)
+        function compressImageDataUrl(dataUrl, maxDim = 700, quality = 0.78) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', quality));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        // Exponential backoff para llamadas a la API
+        async function fetchWithRetry(url, options, retries = 3) {
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const res = await fetch(url, options);
+                    if (res.ok) return await res.json();
+                    if (res.status === 429 || res.status >= 500) {
+                        await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                        continue;
+                    }
+                    throw new Error(`HTTP ${res.status}`);
+                } catch (err) {
+                    if (i === retries - 1) throw err;
+                    await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+                }
+            }
+        }
+
+        // ==========================================
+        // NAVEGACIÓN ENTRE PESTAÑAS
+        // ==========================================
+        function switchTab(tabName) {
+            ['armario', 'escanear', 'outfits'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tabName);
+            });
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                if (btn.dataset.tab !== 'escanear') {
+                    btn.classList.toggle('text-indigo-600', isActive);
+                    btn.classList.toggle('text-slate-400', !isActive);
+                }
+            });
+            if (tabName === 'outfits') {
+                updateBaseGarmentSelect();
+            }
+        }
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        document.getElementById('goToScanBtn').addEventListener('click', () => switchTab('escanear'));
+
+        // Modal de nube
+        document.getElementById('syncStatusBtn').addEventListener('click', () => {
+            document.getElementById('cloudModal').classList.remove('hidden');
+        });
+        document.getElementById('closeCloudModalBtn').addEventListener('click', () => {
+            document.getElementById('cloudModal').classList.add('hidden');
+        });
+
+        // ==========================================
+        // FIREBASE INIT Y SINCRONIZACIÓN
+        // ==========================================
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncStatus('error', 'Sin nube', 'Modo local temporal (no se detectó configuración en la nube).');
+                    renderWardrobe();
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                const user = auth.currentUser;
+                if (!user) return;
+                currentUserId = user.uid;
+                document.getElementById('cloudUserId').textContent = currentUserId;
+                cloudReady = true;
+                setSyncStatus('ok', 'En la nube', 'Conectado y sincronizando automáticamente.');
+
+                // Escuchar prendas
+                const garmentsRef = collection(db, 'artifacts', appId, 'users', currentUserId, 'garments');
+                onSnapshot(garmentsRef, (snap) => {
+                    garments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    garments.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    renderWardrobe();
+                    updateBaseGarmentSelect();
+                    updateSubtitle();
+                }, () => {
+                    setSyncStatus('error', 'Error nube', 'No se pudieron sincronizar las prendas.');
+                });
+
+                // Escuchar outfits favoritos
+                const outfitsRef = collection(db, 'artifacts', appId, 'users', currentUserId, 'outfits');
+                onSnapshot(outfitsRef, (snap) => {
+                    savedOutfits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    savedOutfits.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    renderSavedOutfits();
+                }, () => {
+                    setSyncStatus('error', 'Error nube', 'No se pudieron sincronizar los outfits.');
+                });
+            } catch (e) {
+                setSyncStatus('error', 'Sin conexión', 'No fue posible conectar con la nube.');
+                renderWardrobe();
+            }
+        }
+
+        function updateSubtitle() {
+            const count = garments.length;
+            document.getElementById('headerSubtitle').textContent =
+                count === 1 ? '1 prenda digitalizada' : `${count} prendas digitalizadas`;
+        }
+
+        // ==========================================
+        // PESTAÑA 1: ARMARIO
+        // ==========================================
+        function renderCategoryFilters() {
+            const container = document.getElementById('categoryFilters');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const active = cat === activeCategory;
+                return `<button type="button" data-cat="${cat}" class="cat-pill whitespace-nowrap px-3.5 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 ${
+                    active ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-black/5'
+                }">${cat}</button>`;
+            }).join('');
+            container.querySelectorAll('.cat-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeCategory = btn.dataset.cat;
+                    renderCategoryFilters();
+                    renderWardrobe();
+                });
+            });
+        }
+
+        function renderWardrobe() {
+            const q = document.getElementById('searchInput').value.trim().toLowerCase();
+            const filtered = garments.filter(g => {
+                const matchCat = activeCategory === 'Todas' || g.categoria === activeCategory;
+                const matchQ = !q ||
+                    (g.nombre || '').toLowerCase().includes(q) ||
+                    (g.color || '').toLowerCase().includes(q) ||
+                    (g.estilo || '').toLowerCase().includes(q);
+                return matchCat && matchQ;
+            });
+
+            const emptyEl = document.getElementById('emptyWardrobe');
+            const grid = document.getElementById('garmentGrid');
+
+            if (garments.length === 0) {
+                emptyEl.classList.remove('hidden');
+                emptyEl.classList.add('flex');
+                grid.innerHTML = '';
+                return;
+            }
+            emptyEl.classList.add('hidden');
+            emptyEl.classList.remove('flex');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<p class="col-span-2 text-center text-xs text-slate-400 py-10">No se encontraron prendas con ese filtro.</p>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(g => `
+                <article data-id="${g.id}" class="garment-card cursor-pointer bg-white rounded-2xl p-2.5 shadow-sm border border-black/5 active:scale-[0.98] transition flex flex-col">
+                    <div class="w-full aspect-square bg-white rounded-xl overflow-hidden flex items-center justify-center mb-2 border border-slate-50">
+                        <img src="${g.imageUrl || 'https://placehold.co/300x300/FFFFFF/94a3b8?text=Prenda'}" alt="${g.nombre}" class="w-full h-full object-contain p-1.5" onerror="this.src='https://placehold.co/300x300/FFFFFF/94a3b8?text=Sin+foto'">
+                    </div>
+                    <h3 class="text-xs font-semibold text-slate-900 truncate">${g.nombre || 'Prenda'}</h3>
+                    <div class="flex items-center justify-between mt-1 gap-1">
+                        <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 truncate">${g.categoria || 'Otros'}</span>
+                        <span class="text-[10px] text-slate-400 truncate">${g.color || ''}</span>
+                    </div>
+                </article>
+            `).join('');
+
+            grid.querySelectorAll('.garment-card').forEach(card => {
+                card.addEventListener('click', () => openGarmentModal(card.dataset.id));
+            });
+        }
+
+        document.getElementById('searchInput').addEventListener('input', renderWardrobe);
+
+        function openGarmentModal(id) {
+            const g = garments.find(item => item.id === id);
+            if (!g) return;
+            activeModalGarmentId = id;
+            document.getElementById('modalCategory').textContent = g.categoria || 'Prenda';
+            document.getElementById('modalTitle').textContent = g.nombre || 'Sin nombre';
+            document.getElementById('modalImg').src = g.imageUrl || '';
+            document.getElementById('modalColor').textContent = g.color || '-';
+            document.getElementById('modalStyle').textContent = g.estilo || '-';
+            document.getElementById('modalSeason').textContent = g.temporada || '-';
+            document.getElementById('modalPattern').textContent = g.patron || '-';
+            document.getElementById('garmentModal').classList.remove('hidden');
+        }
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => {
+            document.getElementById('garmentModal').classList.add('hidden');
+            activeModalGarmentId = null;
+        });
+
+        document.getElementById('deleteGarmentBtn').addEventListener('click', async () => {
+            if (!activeModalGarmentId) return;
+            const idToDelete = activeModalGarmentId;
+            try {
+                if (cloudReady && db && currentUserId) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUserId, 'garments', idToDelete));
+                } else {
+                    garments = garments.filter(g => g.id !== idToDelete);
+                    renderWardrobe();
+                    updateSubtitle();
+                }
+                document.getElementById('garmentModal').classList.add('hidden');
+                showToast('Prenda eliminada');
+            } catch (err) {
+                showToast('Error al eliminar la prenda');
+            }
+        });
+
+        // ==========================================
+        // PESTAÑA 2: ESCANEAR CON GEMINI IA
+        // ==========================================
+        async function handleImageSelected(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const rawDataUrl = e.target.result;
+                currentOriginalDataUrl = await compressImageDataUrl(rawDataUrl, 900, 0.85);
+                const base64Data = currentOriginalDataUrl.split(',')[1];
+
+                document.getElementById('scanPreviewCard').classList.add('hidden');
+                document.getElementById('scanLoading').classList.remove('hidden');
+                document.getElementById('scanLoadingTitle').textContent = 'Eliminando fondo y arrugas con IA...';
+                document.getElementById('scanLoadingSub').textContent = 'Analizando estilo, color y patrón';
+
+                try {
+                    // Ejecutar en paralelo: análisis de metadatos + mejora de imagen e-commerce
+                    const [metaResult, enhancedResult] = await Promise.allSettled([
+                        analyzeGarmentWithGemini(base64Data),
+                        enhanceGarmentImageWithGemini(base64Data)
+                    ]);
+
+                    // Rellenar metadatos
+                    const meta = metaResult.status === 'fulfilled' && metaResult.value ? metaResult.value : {
+                        nombre: 'Nueva prenda',
+                        categoria: 'Parte superior',
+                        color: 'Neutro',
+                        estilo: 'Casual',
+                        temporada: 'Todo el año',
+                        patron: 'Liso'
+                    };
+                    document.getElementById('metaNombre').value = meta.nombre || '';
+                    document.getElementById('metaCategoria').value = meta.categoria || 'Parte superior';
+                    document.getElementById('metaColor').value = meta.color || '';
+                    document.getElementById('metaEstilo').value = meta.estilo || '';
+                    document.getElementById('metaTemporada').value = meta.temporada || '';
+                    document.getElementById('metaPatron').value = meta.patron || '';
+
+                    // Usar imagen mejorada o fallback a la original
+                    if (enhancedResult.status === 'fulfilled' && enhancedResult.value) {
+                        currentEnhancedDataUrl = await compressImageDataUrl(enhancedResult.value, 650, 0.82);
+                    } else {
+                        currentEnhancedDataUrl = currentOriginalDataUrl;
+                        showToast('Se conservó la foto original (no se pudo recrear el fondo).');
+                    }
+
+                    showingOriginal = false;
+                    document.getElementById('scanResultImg').src = currentEnhancedDataUrl;
+                    document.getElementById('toggleCompareBtn').textContent = 'Ver original';
+                    document.getElementById('scanLoading').classList.add('hidden');
+                    document.getElementById('scanPreviewCard').classList.remove('hidden');
+                } catch (err) {
+                    document.getElementById('scanLoading').classList.add('hidden');
+                    showToast('Ocurrió un error al procesar la imagen.');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function analyzeGarmentWithGemini(base64Data) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: 'Analiza esta prenda de ropa y devuelve sus metadatos exactos en español. La categoría debe ser una de: "Parte superior", "Parte inferior", "Calzado", "Abrigos", "Accesorios".' },
+                        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            nombre: { type: 'STRING' },
+                            categoria: { type: 'STRING' },
+                            color: { type: 'STRING' },
+                            estilo: { type: 'STRING' },
+                            temporada: { type: 'STRING' },
+                            patron: { type: 'STRING' }
+                        },
+                        propertyOrdering: ['nombre', 'categoria', 'color', 'estilo', 'temporada', 'patron']
+                    }
+                }
+            };
+            const data = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            return text ? JSON.parse(text) : null;
+        }
+
+        async function enhanceGarmentImageWithGemini(base64Data) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: 'Recreate this exact clothing item as a clean, professional e-commerce product photograph on a pure solid white background (#FFFFFF). Completely remove the original background, remove all wrinkles and creases so the garment looks neatly pressed and smooth, use soft even studio lighting, center and frame the garment nicely with white padding around it. Faithfully preserve the exact design, cut, color, texture, and pattern of the original garment. No mannequin, no person, no hangers.' },
+                        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+                    ]
+                }],
+                generationConfig: {
+                    responseModalities: ['IMAGE']
+                }
+            };
+            const data = await fetchWithRetry(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+            if (!part) return null;
+            return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        }
+
+        document.getElementById('cameraInput').addEventListener('change', (e) => {
+            handleImageSelected(e.target.files[0]);
+            e.target.value = '';
+        });
+        document.getElementById('galleryInput').addEventListener('change', (e) => {
+            handleImageSelected(e.target.files[0]);
+            e.target.value = '';
+        });
+
+        document.getElementById('toggleCompareBtn').addEventListener('click', () => {
+            showingOriginal = !showingOriginal;
+            document.getElementById('scanResultImg').src = showingOriginal ? currentOriginalDataUrl : currentEnhancedDataUrl;
+            document.getElementById('toggleCompareBtn').textContent = showingOriginal ? 'Ver mejorada' : 'Ver original';
+        });
+
+        document.getElementById('cancelScanBtn').addEventListener('click', () => {
+            document.getElementById('scanPreviewCard').classList.add('hidden');
+            currentOriginalDataUrl = null;
+            currentEnhancedDataUrl = null;
+        });
+
+        document.getElementById('saveGarmentBtn').addEventListener('click', async () => {
+            const garmentData = {
+                nombre: document.getElementById('metaNombre').value.trim() || 'Prenda',
+                categoria: document.getElementById('metaCategoria').value,
+                color: document.getElementById('metaColor').value.trim() || 'Neutro',
+                estilo: document.getElementById('metaEstilo').value.trim() || 'Casual',
+                temporada: document.getElementById('metaTemporada').value.trim() || 'Todo el año',
+                patron: document.getElementById('metaPatron').value.trim() || 'Liso',
+                imageUrl: currentEnhancedDataUrl || currentOriginalDataUrl,
+                createdAt: Date.now()
+            };
+
+            try {
+                if (cloudReady && db && currentUserId) {
+                    await addDoc(collection(db, 'artifacts', appId, 'users', currentUserId, 'garments'), garmentData);
+                } else {
+                    garments.unshift({ id: crypto.randomUUID(), ...garmentData });
+                    renderWardrobe();
+                    updateSubtitle();
+                }
+                document.getElementById('scanPreviewCard').classList.add('hidden');
+                showToast('¡Prenda guardada en tu armario!');
+                switchTab('armario');
+            } catch (err) {
+                showToast('Error al guardar en la nube.');
+            }
+        });
+
+        // ==========================================
+        // PESTAÑA 3: OUTFITS CON IA
+        // ==========================================
+        function renderOccasionPills() {
+            const container = document.getElementById('occasionPills');
+            container.innerHTML = OCCASIONS.map(occ => {
+                const active = occ === selectedOccasion;
+                return `<button type="button" data-occ="${occ}" class="occ-pill px-3.5 py-1.5 rounded-full text-xs font-semibold transition active:scale-95 ${
+                    active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
+                }">${occ}</button>`;
+            }).join('');
+            container.querySelectorAll('.occ-pill').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedOccasion = btn.dataset.occ;
+                    renderOccasionPills();
+                });
+            });
+        }
+
+        function updateBaseGarmentSelect() {
+            const sel = document.getElementById('baseGarmentSelect');
+            const prev = sel.value;
+            sel.innerHTML = `<option value="">Cualquiera (sorpréndeme)</option>` +
+                garments.map(g => `<option value="${g.id}">${g.nombre} (${g.color})</option>`).join('');
+            if (garments.some(g => g.id === prev)) sel.value = prev;
+        }
+
+        document.getElementById('generateOutfitBtn').addEventListener('click', async () => {
+            if (garments.length < 2) {
+                showToast('Necesitas al menos 2 prendas en tu armario.');
+                return;
+            }
+            const baseId = document.getElementById('baseGarmentSelect').value;
+            const baseGarment = garments.find(g => g.id === baseId);
+
+            document.getElementById('generatedOutfitContainer').classList.add('hidden');
+            document.getElementById('outfitLoading').classList.remove('hidden');
+
+            try {
+                const catalog = garments.map(g => ({
+                    id: g.id,
+                    nombre: g.nombre,
+                    categoria: g.categoria,
+                    color: g.color,
+                    estilo: g.estilo,
+                    temporada: g.temporada,
+                    patron: g.patron
+                }));
+
+                const prompt = `Eres un estilista profesional de moda. Crea 2 combinaciones (outfits) coherentes usando ÚNICAMENTE las prendas del siguiente armario JSON.
+Ocasión solicitada: ${selectedOccasion}.
+${baseGarment ? `Prenda base obligatoria que debe estar en cada outfit: ${baseGarment.nombre} (id: ${baseGarment.id}).` : ''}
+Aplica reglas de teoría del color, proporciones y tendencias actuales. Incluye parte superior + inferior + calzado (y abrigo/accesorio si existen y aportan valor). Responde en español.
+Armario: ${JSON.stringify(catalog)}`;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    generationConfig: {
+                        responseMimeType: 'application/json',
+                        responseSchema: {
+                            type: 'ARRAY',
+                            items: {
+                                type: 'OBJECT',
+                                properties: {
+                                    titulo: { type: 'STRING' },
+                                    garmentIds: { type: 'ARRAY', items: { type: 'STRING' } },
+                                    explicacion: { type: 'STRING' }
+                                },
+                                propertyOrdering: ['titulo', 'garmentIds', 'explicacion']
+                            }
+                        }
+                    }
+                };
+
+                const data = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                const outfits = text ? JSON.parse(text) : [];
+                renderGeneratedOutfits(outfits);
+            } catch (err) {
+                showToast('No se pudieron generar outfits en este momento.');
+            } finally {
+                document.getElementById('outfitLoading').classList.add('hidden');
+            }
+        });
+
+        function renderGeneratedOutfits(outfits) {
+            const container = document.getElementById('generatedOutfitContainer');
+            if (!outfits.length) {
+                container.classList.add('hidden');
+                return;
+            }
+            container.innerHTML = outfits.map((o, idx) => {
+                const items = (o.garmentIds || []).map(id => garments.find(g => g.id === id)).filter(Boolean);
+                return `
+                <div class="bg-white rounded-3xl p-4 shadow-sm border border-black/5 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">${selectedOccasion}</span>
+                            <h4 class="text-sm font-bold text-slate-900 mt-1">${o.titulo || 'Outfit sugerido'}</h4>
+                        </div>
+                        <button type="button" data-idx="${idx}" class="save-outfit-btn p-2 rounded-full bg-rose-50 text-rose-500 active:scale-95 transition" title="Guardar favorito">
+                            <i data-lucide="heart" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-${Math.min(Math.max(items.length, 2), 3)} gap-2">
+                        ${items.map(it => `
+                            <div class="aspect-square bg-white rounded-xl border border-slate-100 p-1.5 flex items-center justify-center">
+                                <img src="${it.imageUrl}" alt="${it.nombre}" class="w-full h-full object-contain">
+                            </div>
+                        `).join('')}
+                    </div>
+                    <p class="text-xs text-slate-600 leading-relaxed">${o.explicacion || ''}</p>
+                </div>`;
+            }).join('');
+
+            container.classList.remove('hidden');
+            lucide.createIcons();
+
+            container.querySelectorAll('.save-outfit-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const outfit = outfits[Number(btn.dataset.idx)];
+                    const record = {
+                        titulo: outfit.titulo || 'Outfit favorito',
+                        ocasion: selectedOccasion,
+                        garmentIds: outfit.garmentIds || [],
+                        explicacion: outfit.explicacion || '',
+                        createdAt: Date.now()
+                    };
+                    try {
+                        if (cloudReady && db && currentUserId) {
+                            await addDoc(collection(db, 'artifacts', appId, 'users', currentUserId, 'outfits'), record);
+                        } else {
+                            savedOutfits.unshift({ id: crypto.randomUUID(), ...record });
+                            renderSavedOutfits();
+                        }
+                        showToast('Outfit guardado en favoritos');
+                    } catch (err) {
+                        showToast('Error al guardar el outfit');
+                    }
+                });
+            });
+        }
+
+        function renderSavedOutfits() {
+            document.getElementById('savedOutfitsCount').textContent = savedOutfits.length;
+            const list = document.getElementById('savedOutfitsList');
+            if (savedOutfits.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 bg-white/60 rounded-2xl border border-dashed border-slate-200">Aún no has guardado outfits favoritos.</p>`;
+                return;
+            }
+            list.innerHTML = savedOutfits.map(o => {
+                const items = (o.garmentIds || []).map(id => garments.find(g => g.id === id)).filter(Boolean);
+                return `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-black/5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-900">${o.titulo}</h4>
+                            <span class="text-[10px] text-slate-400">${o.ocasion || 'Outfit'}</span>
+                        </div>
+                        <button type="button" data-id="${o.id}" class="del-outfit-btn p-1.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar">
+                        ${items.map(it => `
+                            <div class="w-14 h-14 flex-shrink-0 bg-white rounded-lg border border-slate-100 p-1 flex items-center justify-center">
+                                <img src="${it.imageUrl}" alt="${it.nombre}" class="w-full h-full object-contain">
+                            </div>
+                        `).join('')}
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-snug">${o.explicacion || ''}</p>
+                </div>`;
+            }).join('');
+            lucide.createIcons();
+
+            list.querySelectorAll('.del-outfit-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const id = btn.dataset.id;
+                    try {
+                        if (cloudReady && db && currentUserId) {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'users', currentUserId, 'outfits', id));
+                        } else {
+                            savedOutfits = savedOutfits.filter(x => x.id !== id);
+                            renderSavedOutfits();
+                        }
+                        showToast('Outfit eliminado de favoritos');
+                    } catch (err) {
+                        showToast('Error al eliminar');
+                    }
+                });
+            });
+        }
+
+        // Inicializar vistas
+        renderCategoryFilters();
+        renderOccasionPills();
+        initFirebase();
+    </script>
+</body>
+</html>
