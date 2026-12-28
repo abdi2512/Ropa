@@ -1,1442 +1,215 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Mi Armario IA" />
-  <meta name="theme-color" content="#F8F9FA" />
-  <title>Mi Armario IA — Armario Digital en la Nube</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            iosBg: '#F8F9FA',
-            iosCard: '#FFFFFF',
-            iosInk: '#111827',
-            iosMuted: '#6B7280',
-            iosAccent: '#007AFF',
-            iosLine: '#E5E7EB'
-          },
-          fontFamily: {
-            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"SF Pro Display"', 'Inter', 'Segoe UI', 'Roboto', 'sans-serif']
-          },
-          boxShadow: {
-            card: '0 2px 10px rgba(0, 0, 0, 0.04)',
-            sheet: '0 -10px 40px rgba(0, 0, 0, 0.12)',
-            nav: '0 -1px 0 rgba(0, 0, 0, 0.06)'
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    /* Ajustes finos estilo iOS */
-    html, body {
-      background-color: #E5E7EB;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", Roboto, sans-serif;
-    }
-
-    @media (max-width: 640px) {
-      html, body {
-        background-color: #F8F9FA;
-      }
-    }
-
-    /* Ocultar barra de scroll en filtros horizontales */
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
-
-    /* Transiciones de pestañas */
-    .tab-panel {
-      animation: fadeIn 0.22s ease-out;
-    }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* Hoja inferior (Bottom Sheet) */
-    .sheet-backdrop {
-      transition: opacity 0.25s ease;
-    }
-    .sheet-content {
-      transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
-    /* Safe areas para iPhone con notch/Dynamic Island */
-    .safe-bottom {
-      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-    }
-    .safe-top {
-      padding-top: max(1rem, env(safe-area-inset-top));
-    }
-
-    /* Estilo de tarjeta catálogo uniforme */
-    .catalog-thumb {
-      background-color: #FFFFFF;
-      aspect-ratio: 1 / 1;
-    }
-  </style>
-</head>
-<body class="text-iosInk antialiased selection:bg-blue-100">
-
-  <!-- Contenedor móvil centrado tipo iPhone en escritorio -->
-  <div id="app" class="mx-auto min-h-screen max-w-[430px] bg-iosBg relative shadow-2xl flex flex-col">
-
-    <!-- Notificación Toast (sin alert/confirm) -->
-    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none opacity-0 transition-all duration-300 max-w-[380px] w-[90%]">
-      <div id="toast-inner" class="bg-gray-900/95 backdrop-blur-md text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-lg text-center">
-        Guardado correctamente
-      </div>
-    </div>
-
-    <!-- Cabecera dinámica -->
-    <header class="sticky top-0 z-30 bg-iosBg/90 backdrop-blur-xl border-b border-black/5 px-4 safe-top pb-3">
-      <div class="flex items-center justify-between min-h-[44px]">
-        <div>
-          <h1 id="header-title" class="text-[26px] font-bold tracking-tight text-iosInk leading-none">Mi Armario IA</h1>
-          <p id="header-subtitle" class="text-xs text-iosMuted mt-1">Sincronizando con la nube...</p>
-        </div>
-        <button id="btn-header-add" onclick="openGarmentModal()" class="flex items-center gap-1.5 bg-iosInk text-white text-sm font-semibold px-3.5 h-11 rounded-full active:scale-95 transition shadow-sm">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          <span>Agregar</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Contenido principal -->
-    <main class="flex-1 px-4 pt-3 pb-28 overflow-x-hidden">
-
-      <!-- ==================== PESTAÑA 1: ARMARIO ==================== -->
-      <section id="tab-wardrobe" class="tab-panel">
-        <!-- Filtros horizontales deslizables -->
-        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 -mx-4 px-4" id="category-filters">
-          <!-- Renderizado por JS -->
-        </div>
-
-        <!-- Cuadrícula 2 columnas estilo catálogo -->
-        <div id="wardrobe-grid" class="grid grid-cols-2 gap-3.5 mt-1">
-          <!-- Renderizado por JS -->
-        </div>
-
-        <!-- Estado vacío -->
-        <div id="wardrobe-empty" class="hidden text-center py-14 px-6">
-          <div class="w-14 h-14 mx-auto rounded-full bg-white shadow-card flex items-center justify-center text-gray-400 mb-3">
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-            </svg>
-          </div>
-          <p class="text-sm font-semibold text-gray-700">No hay prendas en esta categoría</p>
-          <p class="text-xs text-gray-500 mt-1">Pulsa «+ Agregar» para subir una foto o añadir una prenda.</p>
-        </div>
-      </section>
-
-      <!-- ==================== PESTAÑA 2: OUTFITS ==================== -->
-      <section id="tab-outfits" class="tab-panel hidden">
-        <!-- Panel de controles -->
-        <div class="bg-white rounded-3xl p-4 shadow-card mb-4">
-          <p class="text-xs font-semibold text-iosMuted uppercase tracking-wider mb-2.5">Ocasión</p>
-          <div class="grid grid-cols-4 gap-2 mb-4" id="occasion-selector">
-            <button data-occasion="Casual" class="occ-btn h-11 rounded-2xl text-xs font-semibold transition">Casual</button>
-            <button data-occasion="Trabajo" class="occ-btn h-11 rounded-2xl text-xs font-semibold transition">Trabajo</button>
-            <button data-occasion="Fiesta" class="occ-btn h-11 rounded-2xl text-xs font-semibold transition">Fiesta</button>
-            <button data-occasion="Deporte" class="occ-btn h-11 rounded-2xl text-xs font-semibold transition">Deporte</button>
-          </div>
-
-          <p class="text-xs font-semibold text-iosMuted uppercase tracking-wider mb-2.5">Temporada</p>
-          <select id="outfit-season" onchange="generateOutfit()" class="w-full h-11 px-3.5 rounded-2xl bg-iosBg border border-iosLine text-sm font-medium text-iosInk focus:outline-none focus:ring-2 focus:ring-iosAccent/30">
-            <option value="Todas">Cualquier temporada</option>
-            <option value="Todo el año">Todo el año</option>
-            <option value="Calor">Calor</option>
-            <option value="Frío">Frío</option>
-            <option value="Lluvia">Lluvia</option>
-          </select>
-
-          <button id="btn-ai-outfit" onclick="generateOutfitWithGemini()" class="mt-3 w-full h-12 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-sm font-semibold active:scale-[0.98] transition shadow-sm flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-            </svg>
-            <span>Sugerir outfit con Gemini IA</span>
-          </button>
-        </div>
-
-        <!-- Resultado del Outfit -->
-        <div class="bg-white rounded-3xl p-4 shadow-card">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-base font-bold text-iosInk">Sugerencia del día</h2>
-              <p id="outfit-compat" class="text-xs text-emerald-600 font-medium mt-0.5">Compatibilidad alta · Rotación equilibrada</p>
-            </div>
-            <span id="outfit-score-badge" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">96%</span>
-          </div>
-
-          <!-- Explicación de Gemini IA -->
-          <div id="outfit-ai-reason" class="hidden mb-3 bg-blue-50 border border-blue-200/70 rounded-2xl px-3.5 py-2.5 text-xs text-blue-900 leading-relaxed">
-          </div>
-
-          <!-- Aviso de penalización por recencia si aplica -->
-          <div id="outfit-recency-alert" class="hidden mb-3 bg-amber-50 border border-amber-200/70 rounded-2xl px-3.5 py-2.5 text-xs text-amber-800 flex items-start gap-2">
-            <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-            </svg>
-            <span id="outfit-recency-text">Algunas prendas se usaron recientemente y tenían menor prioridad.</span>
-          </div>
-
-          <!-- Cuadrícula del conjunto -->
-          <div id="outfit-items" class="grid grid-cols-2 gap-3 mb-4">
-            <!-- Renderizado por JS -->
-          </div>
-
-          <!-- Acciones -->
-          <div class="grid grid-cols-2 gap-2.5">
-            <button onclick="generateOutfit()" class="h-12 rounded-2xl bg-iosBg border border-iosLine text-iosInk text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              <span>Otra combinación</span>
-            </button>
-            <button onclick="wearCurrentOutfitToday()" class="h-12 rounded-2xl bg-iosAccent text-white text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-1.5 shadow-sm">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-              </svg>
-              <span>Usar hoy</span>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== PESTAÑA 3: CALENDARIO ==================== -->
-      <section id="tab-calendar" class="tab-panel hidden">
-        <!-- Tarjeta del Calendario -->
-        <div class="bg-white rounded-3xl p-4 shadow-card mb-4">
-          <div class="flex items-center justify-between mb-3">
-            <button onclick="changeMonth(-1)" class="w-11 h-11 rounded-full bg-iosBg flex items-center justify-center active:scale-90 transition" aria-label="Mes anterior">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-            </button>
-            <h2 id="calendar-month-label" class="text-base font-bold capitalize text-iosInk">Diciembre 2026</h2>
-            <button onclick="changeMonth(1)" class="w-11 h-11 rounded-full bg-iosBg flex items-center justify-center active:scale-90 transition" aria-label="Mes siguiente">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-              </svg>
-            </button>
-          </div>
-
-          <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-iosMuted mb-2">
-            <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
-          </div>
-
-          <div id="calendar-grid" class="grid grid-cols-7 gap-y-1 text-center">
-            <!-- Renderizado por JS -->
-          </div>
-        </div>
-
-        <!-- Detalle del día seleccionado -->
-        <div class="bg-white rounded-3xl p-4 shadow-card mb-4">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h3 id="selected-date-label" class="text-sm font-bold text-iosInk">Hoy</h3>
-              <p id="selected-date-sub" class="text-xs text-iosMuted">Prendas registradas</p>
-            </div>
-            <button onclick="openDayPickerModal()" class="h-11 px-3.5 rounded-2xl bg-iosInk text-white text-xs font-semibold active:scale-95 transition">
-              + Añadir prenda
-            </button>
-          </div>
-          <div id="selected-day-items" class="space-y-2.5">
-            <!-- Renderizado por JS -->
-          </div>
-        </div>
-
-        <!-- Resumen de prendas en enfriamiento -->
-        <div class="bg-white rounded-3xl p-4 shadow-card">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-bold text-iosInk">Prendas en enfriamiento</h3>
-            <span class="text-[11px] font-medium text-iosMuted">Últimos 7 días</span>
-          </div>
-          <div id="cooldown-list" class="space-y-3">
-            <!-- Renderizado por JS -->
-          </div>
-        </div>
-      </section>
-
-      <!-- ==================== PESTAÑA 4: INFO ==================== -->
-      <section id="tab-info" class="tab-panel hidden space-y-4">
-        <!-- Nube y Sincronización -->
-        <div class="bg-white rounded-3xl p-4 shadow-card">
-          <div class="flex items-center gap-3 mb-2">
-            <div class="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
-              </svg>
-            </div>
-            <div>
-              <h2 class="text-base font-bold text-iosInk">Guardado en la Nube + IA</h2>
-              <p class="text-xs text-iosMuted">Sincronización en tiempo real</p>
-            </div>
-          </div>
-          <p class="text-xs text-gray-600 leading-relaxed">
-            Tus prendas y tu calendario de uso se guardan de forma permanente en <strong>Firebase (Firestore)</strong>, por lo que no se pierden ni se reinician al recargar la página. El escaneo automático de fotos y las recomendaciones inteligentes utilizan <strong>Gemini API</strong>.
-          </p>
-        </div>
-
-        <!-- Estado transparente de funciones -->
-        <div class="bg-white rounded-3xl p-4 shadow-card">
-          <h2 class="text-base font-bold text-iosInk mb-3">Estado de funciones</h2>
-
-          <div class="space-y-3 text-xs">
-            <div class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-emerald-50/70">
-              <span class="text-sm leading-none mt-0.5">✅</span>
-              <div>
-                <p class="font-semibold text-emerald-900">100% conectado a internet</p>
-                <p class="text-emerald-800/90 mt-0.5">Persistencia real en Firestore, sincronización en vivo, escaneo inteligente de fotos con Gemini IA y sugerencias de outfits con penalización por recencia (7 días).</p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-amber-50/80">
-              <span class="text-sm leading-none mt-0.5">🟡</span>
-              <div>
-                <p class="font-semibold text-amber-900">Recorte de fondo profesional</p>
-                <p class="text-amber-800/90 mt-0.5">La app aplica encuadre limpio tipo catálogo sobre fondo blanco y limpieza rápida en Canvas. Para un recorte neuronal de estudio en fondos complejos, se recomienda un procesador externo como <strong>remove.bg</strong> o <strong>PhotoRoom</strong>.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Acciones de datos -->
-        <div class="bg-white rounded-3xl p-4 shadow-card space-y-2.5">
-          <h2 class="text-base font-bold text-iosInk mb-1">Gestión de datos</h2>
-          <button onclick="exportBackupJSON()" class="w-full h-12 rounded-2xl bg-iosBg border border-iosLine text-iosInk text-sm font-semibold active:scale-[0.98] transition flex items-center justify-center gap-2">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-            </svg>
-            <span>Exportar respaldo JSON</span>
-          </button>
-          <button onclick="openResetConfirm()" class="w-full h-12 rounded-2xl bg-red-50 text-red-600 text-sm font-semibold active:scale-[0.98] transition">
-            Restablecer 6 prendas de ejemplo
-          </button>
-        </div>
-
-        <p class="text-center text-[11px] text-iosMuted pb-2">
-          Mi Armario IA v2.0 · PWA en la nube para iPhone<br />
-          Añádela a tu pantalla de inicio en Safari para mejor experiencia.
-        </p>
-      </section>
-    </main>
-
-    <!-- Barra de navegación inferior fija estilo iOS -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white/90 backdrop-blur-xl shadow-nav border-t border-black/5 z-40 safe-bottom">
-      <div class="grid grid-cols-4 px-2 pt-2">
-        <button data-tab="wardrobe" class="nav-btn flex flex-col items-center justify-center min-h-[48px] text-iosAccent transition">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.5V5a2 2 0 112 2c-.6 0-1.2.2-1.6.6L3.5 15.5A1.5 1.5 0 004.5 18h15a1.5 1.5 0 001-2.5L12 6.5z" />
-          </svg>
-          <span class="text-[10px] font-semibold mt-0.5">Armario</span>
-        </button>
-
-        <button data-tab="outfits" class="nav-btn flex flex-col items-center justify-center min-h-[48px] text-gray-400 transition">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
-          </svg>
-          <span class="text-[10px] font-semibold mt-0.5">Outfits</span>
-        </button>
-
-        <button data-tab="calendar" class="nav-btn flex flex-col items-center justify-center min-h-[48px] text-gray-400 transition">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
-          </svg>
-          <span class="text-[10px] font-semibold mt-0.5">Calendario</span>
-        </button>
-
-        <button data-tab="info" class="nav-btn flex flex-col items-center justify-center min-h-[48px] text-gray-400 transition">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
-          </svg>
-          <span class="text-[10px] font-semibold mt-0.5">Info</span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- ==================== MODAL: AGREGAR / EDITAR PRENDA ==================== -->
-    <div id="garment-modal" class="fixed inset-0 z-50 hidden">
-      <div class="sheet-backdrop absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0" onclick="closeGarmentModal()"></div>
-      <div class="sheet-content absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-full w-full max-w-[430px] bg-white rounded-t-[28px] shadow-sheet max-h-[92vh] flex flex-col">
-        <!-- Manija -->
-        <div class="pt-3 pb-1 flex justify-center shrink-0">
-          <div class="w-10 h-1.5 rounded-full bg-gray-300"></div>
-        </div>
-        <div class="flex items-center justify-between px-5 pb-3 border-b border-gray-100 shrink-0">
-          <h2 id="modal-garment-title" class="text-lg font-bold text-iosInk">Nueva prenda</h2>
-          <button onclick="closeGarmentModal()" class="w-9 h-9 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center active:scale-90 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <form id="garment-form" class="overflow-y-auto px-5 py-4 space-y-4 safe-bottom">
-          <input type="hidden" id="g-id" />
-
-          <!-- Vista previa de foto / cámara -->
-          <div class="flex flex-col items-center">
-            <div id="g-preview-box" class="w-40 h-40 rounded-3xl bg-white border border-gray-200 shadow-card flex items-center justify-center overflow-hidden p-3 relative">
-              <img id="g-preview-img" src="" alt="Vista previa" class="w-full h-full object-contain hidden" />
-              <div id="g-preview-svg" class="w-full h-full flex items-center justify-center"></div>
-            </div>
-
-            <div class="flex gap-2 mt-3 w-full">
-              <label class="flex-1 h-11 rounded-2xl bg-iosBg border border-iosLine text-xs font-semibold text-iosInk flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
-                </svg>
-                <span>Foto / Galería</span>
-                <input type="file" id="g-file-input" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
-              </label>
-            </div>
-
-            <!-- Botón destacado: Analizar foto con Gemini IA -->
-            <button type="button" id="btn-analyze-ai" onclick="analyzePhotoWithGemini()" class="mt-2.5 w-full h-11 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition disabled:opacity-60">
-              <svg id="ai-analyze-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-              </svg>
-              <span id="ai-analyze-text">Analizar foto con Gemini IA</span>
-            </button>
-          </div>
-
-          <!-- Botones finales -->
-          <div class="flex gap-2.5 pt-2">
-            <button type="button" id="g-delete-btn" onclick="deleteEditingGarment()" class="hidden h-12 px-4 rounded-2xl bg-red-50 text-red-600 text-sm font-semibold active:scale-95 transition">
-              Eliminar
-            </button>
-            <button type="submit" class="flex-1 h-12 rounded-2xl bg-iosInk text-white text-sm font-semibold active:scale-95 transition shadow-sm">
-              Guardar prenda
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- ==================== MODAL: AÑADIR PRENDA A DÍA ==================== -->
-    <div id="day-picker-modal" class="fixed inset-0 z-50 hidden">
-      <div class="sheet-backdrop absolute inset-0 bg-black/40 backdrop-blur-[2px] opacity-0" onclick="closeDayPickerModal()"></div>
-      <div class="sheet-content absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-full w-full max-w-[430px] bg-white rounded-t-[28px] shadow-sheet max-h-[80vh] flex flex-col">
-        <div class="pt-3 pb-1 flex justify-center shrink-0">
-          <div class="w-10 h-1.5 rounded-full bg-gray-300"></div>
-        </div>
-        <div class="flex items-center justify-between px-5 pb-3 border-b border-gray-100 shrink-0">
-          <h2 class="text-base font-bold text-iosInk">Registrar prenda para este día</h2>
-          <button onclick="closeDayPickerModal()" class="w-9 h-9 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div id="day-picker-list" class="overflow-y-auto p-4 space-y-2 safe-bottom"></div>
-      </div>
-    </div>
-
-    <!-- ==================== MODAL: CONFIRMAR RESTABLECER ==================== -->
-    <div id="reset-modal" class="fixed inset-0 z-[60] hidden items-center justify-center p-5 bg-black/40 backdrop-blur-[2px]">
-      <div class="bg-white rounded-3xl p-5 max-w-[320px] w-full shadow-2xl text-center">
-        <h3 class="text-base font-bold text-iosInk">¿Restablecer datos?</h3>
-        <p class="text-xs text-iosMuted mt-1.5">Se volverán a cargar las 6 prendas de ejemplo en Firebase y se limpiará el historial.</p>
-        <div class="grid grid-cols-2 gap-2.5 mt-5">
-          <button onclick="closeResetConfirm()" class="h-11 rounded-2xl bg-iosBg text-iosInk text-sm font-semibold">Cancelar</button>
-          <button onclick="confirmResetData()" class="h-11 rounded-2xl bg-red-600 text-white text-sm font-semibold">Restablecer</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Canvas oculto para procesamiento de imágenes -->
-    <canvas id="processor-canvas" class="hidden"></canvas>
-  </div>
-
-  <!-- Firebase + Lógica Principal con Persistencia Real en Firestore y Gemini API -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // =========================================================================
-    // CONFIGURACIÓN FIREBASE Y GEMINI API
-    // =========================================================================
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'mi-armario-ia-default';
-    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-    const apiKey = ""; // Canvas inyecta la clave automáticamente en runtime para gemini-3-flash-preview
-
-    let db = null;
-    let auth = null;
-    let currentUser = null;
-    let garmentsUnsub = null;
-    let calendarUnsub = null;
-    let seededOnce = false;
-
-    const CATEGORIES = ['Todas', 'Superiores', 'Inferiores', 'Abrigos', 'Calzado', 'Accesorios'];
-    const COOLDOWN_DAYS = 7;
-
-    // Utilidad de fechas locales en formato YYYY-MM-DD
-    function formatDateKey(date = new Date()) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function daysAgoKey(days) {
-      const d = new Date();
-      d.setDate(d.getDate() - days);
-      return formatDateKey(d);
-    }
-
-    function daysSince(dateKey) {
-      if (!dateKey) return null;
-      const [y, m, d] = dateKey.split('-').map(Number);
-      const target = new Date(y, m - 1, d);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      return Math.max(0, Math.round((today - target) / (1000 * 60 * 60 * 24)));
-    }
-
-    // Ilustraciones SVG minimalistas sobre blanco tipo catálogo
-    function getGarmentSVG(iconType) {
-      const svgs = {
-        tshirt_white: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M36 22 L48 16 Q60 24 72 16 L84 22 L106 40 L92 54 L82 46 L82 102 L38 102 L38 46 L28 54 L14 40 Z" fill="#FAFAFA" stroke="#D1D5DB" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 16 Q60 28 72 16" fill="none" stroke="#CBD5E1" stroke-width="2"/></svg>`,
-        shirt_oxford: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M38 22 L50 15 Q60 22 70 15 L82 22 L106 44 L94 56 L82 48 L82 103 L38 103 L38 48 L26 56 L14 44 Z" fill="#7DA6D2" stroke="#5A83B0" stroke-width="2" stroke-linejoin="round"/><path d="M60 22 L60 103" stroke="#E5EEF8" stroke-width="2"/><path d="M49 16 L60 28 L71 16" fill="#9DC0E4" stroke="#5A83B0" stroke-width="1.5"/></svg>`,
-        chinos_beige: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M34 18 L86 18 L92 104 L68 104 L60 52 L52 104 L28 104 Z" fill="#DFCEB4" stroke="#BCA889" stroke-width="2" stroke-linejoin="round"/><line x1="34" y1="26" x2="86" y2="26" stroke="#C6B292" stroke-width="2"/></svg>`,
-        jeans_dark: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M33 18 L87 18 L93 104 L67 104 L60 50 L53 104 L27 104 Z" fill="#2A3F5F" stroke="#1B2A40" stroke-width="2" stroke-linejoin="round"/><line x1="33" y1="27" x2="87" y2="27" stroke="#476188" stroke-width="2"/></svg>`,
-        jacket_black: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M36 22 L48 16 Q60 20 72 16 L84 22 L106 42 L96 86 L84 84 L82 48 L82 102 L38 102 L38 48 L36 84 L24 86 L14 42 Z" fill="#1F2937" stroke="#111827" stroke-width="2" stroke-linejoin="round"/><line x1="60" y1="20" x2="60" y2="102" stroke="#6B7280" stroke-width="2"/></svg>`,
-        sneakers_white: `<svg viewBox="0 0 120 120" class="w-full h-full"><path d="M18 76 Q22 50 42 48 L56 48 L72 62 Q96 64 102 74 L102 84 L18 84 Z" fill="#F9FAFB" stroke="#D1D5DB" stroke-width="2.5" stroke-linejoin="round"/><rect x="16" y="80" width="88" height="10" rx="5" fill="#E5E7EB" stroke="#D1D5DB" stroke-width="1.5"/></svg>`,
-        default_item: `<svg viewBox="0 0 120 120" class="w-full h-full"><rect x="28" y="28" width="64" height="64" rx="16" fill="#F3F4F6" stroke="#D1D5DB" stroke-width="2"/><path d="M60 44 V76 M44 60 H76" stroke="#9CA3AF" stroke-width="3" stroke-linecap="round"/></svg>`
-      };
-      return svgs[iconType] || svgs.default_item;
-    }
-
-    // 6 prendas de ejemplo que se cargan automáticamente en Firestore si está vacío
-    function createSeedData() {
-      return {
-        garments: [
-          { id: 'g1', name: 'Camiseta blanca', category: 'Superiores', color: 'Blanco', season: 'Todo el año', tags: ['casual', 'deporte'], icon: 'tshirt_white', image: null, wearCount: 3, lastWorn: daysAgoKey(2) },
-          { id: 'g2', name: 'Camisa azul oxford', category: 'Superiores', color: 'Azul', season: 'Todo el año', tags: ['trabajo', 'casual', 'fiesta'], icon: 'shirt_oxford', image: null, wearCount: 2, lastWorn: daysAgoKey(9) },
-          { id: 'g3', name: 'Pantalón chino beige', category: 'Inferiores', color: 'Beige', season: 'Calor', tags: ['trabajo', 'casual'], icon: 'chinos_beige', image: null, wearCount: 2, lastWorn: daysAgoKey(12) },
-          { id: 'g4', name: 'Jean oscuro', category: 'Inferiores', color: 'Azul oscuro', season: 'Todo el año', tags: ['casual', 'fiesta', 'trabajo'], icon: 'jeans_dark', image: null, wearCount: 4, lastWorn: daysAgoKey(1) },
-          { id: 'g5', name: 'Chaqueta negra', category: 'Abrigos', color: 'Negro', season: 'Frío', tags: ['fiesta', 'casual', 'trabajo'], icon: 'jacket_black', image: null, wearCount: 1, lastWorn: daysAgoKey(14) },
-          { id: 'g6', name: 'Zapatillas blancas', category: 'Calzado', color: 'Blanco', season: 'Todo el año', tags: ['casual', 'deporte'], icon: 'sneakers_white', image: null, wearCount: 5, lastWorn: daysAgoKey(2) }
-        ],
-        calendar: {
-          [daysAgoKey(1)]: ['g4'],
-          [daysAgoKey(2)]: ['g1', 'g6']
-        }
-      };
-    }
-
-    let state = {
-      data: { garments: [], calendar: {} },
-      activeTab: 'wardrobe',
-      selectedCategory: 'Todas',
-      selectedOccasion: 'Casual',
-      currentOutfit: [],
-      calendarMonth: new Date(),
-      selectedDateKey: formatDateKey(new Date()),
-      uploadedOriginalDataUrl: null,
-      processedDataUrl: null
-    };
-
-    // Rutas estrictas de Firestore por usuario
-    function garmentsCol() {
-      return collection(db, 'artifacts', appId, 'users', currentUser.uid, 'garments');
-    }
-    function calendarCol() {
-      return collection(db, 'artifacts', appId, 'users', currentUser.uid, 'calendar');
-    }
-
-    async function seedFirestoreIfEmpty() {
-      if (seededOnce || !currentUser || !db) return;
-      seededOnce = true;
-      const seed = createSeedData();
-      for (const g of seed.garments) {
-        await setDoc(doc(garmentsCol(), g.id), g);
-      }
-      for (const [dateKey, ids] of Object.entries(seed.calendar)) {
-        await setDoc(doc(calendarCol(), dateKey), { dateKey, garmentIds: ids });
-      }
-      showToast('6 prendas de ejemplo guardadas en la nube');
-    }
-
-    async function initFirebase() {
-      if (!firebaseConfig) {
-        state.data = createSeedData();
-        renderAll();
-        return;
-      }
-      try {
-        const app = initializeApp(firebaseConfig);
-        db = getFirestore(app);
-        auth = getAuth(app);
-
-        // Regla obligatoria: autenticar ANTES de consultar Firestore
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-        currentUser = auth.currentUser;
-        if (!currentUser) return;
-
-        garmentsUnsub = onSnapshot(garmentsCol(), async (snap) => {
-          const items = [];
-          snap.forEach(d => items.push({ id: d.id, ...d.data() }));
-          if (items.length === 0 && !seededOnce) {
-            await seedFirestoreIfEmpty();
-            return;
-          }
-          state.data.garments = items;
-          renderAll();
-        }, (err) => {
-          console.error('Error Firestore garments:', err);
-          showToast('Error al sincronizar prendas');
-        });
-
-        calendarUnsub = onSnapshot(calendarCol(), (snap) => {
-          const cal = {};
-          snap.forEach(d => {
-            const data = d.data();
-            if (Array.isArray(data.garmentIds) && data.garmentIds.length > 0) {
-              cal[d.id] = data.garmentIds;
-            }
-          });
-          state.data.calendar = cal;
-          if (state.activeTab === 'calendar') renderCalendar();
-        }, (err) => {
-          console.error('Error Firestore calendar:', err);
-        });
-      } catch (e) {
-        console.error('Error inicializando Firebase:', e);
-        state.data = createSeedData();
-        renderAll();
-      }
-    }
-
-    function renderAll() {
-      if (state.activeTab === 'wardrobe') renderWardrobe();
-      if (state.activeTab === 'outfits') {
-        if (state.currentOutfit.length === 0) generateOutfit();
-        else renderOutfit();
-      }
-      if (state.activeTab === 'calendar') renderCalendar();
-    }
-
-    // Toast visual
-    let toastTimer = null;
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      document.getElementById('toast-inner').textContent = msg;
-      toast.classList.remove('opacity-0', 'pointer-events-none');
-      toast.classList.add('opacity-100');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toast.classList.remove('opacity-100');
-        toast.classList.add('opacity-0', 'pointer-events-none');
-      }, 2600);
-    }
-
-    // =========================================================================
-    // NAVEGACIÓN ENTRE PESTAÑAS
-    // =========================================================================
-    window.switchTab = function(tabId) {
-      state.activeTab = tabId;
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
-
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        if (btn.dataset.tab === tabId) {
-          btn.classList.add('text-iosAccent');
-          btn.classList.remove('text-gray-400');
-        } else {
-          btn.classList.remove('text-iosAccent');
-          btn.classList.add('text-gray-400');
-        }
-      });
-
-      const titleEl = document.getElementById('header-title');
-      const subEl = document.getElementById('header-subtitle');
-      const addBtn = document.getElementById('btn-header-add');
-
-      if (tabId === 'wardrobe') {
-        titleEl.textContent = 'Mi Armario IA';
-        subEl.textContent = `${state.data.garments.length} prendas en la nube`;
-        addBtn.classList.remove('hidden');
-        renderWardrobe();
-      } else if (tabId === 'outfits') {
-        titleEl.textContent = 'Outfits';
-        subEl.textContent = 'Gemini IA + rotación 7 días';
-        addBtn.classList.add('hidden');
-        if (state.currentOutfit.length === 0) generateOutfit();
-        else renderOutfit();
-      } else if (tabId === 'calendar') {
-        titleEl.textContent = 'Calendario';
-        subEl.textContent = 'Historial sincronizado';
-        addBtn.classList.add('hidden');
-        renderCalendar();
-      } else {
-        titleEl.textContent = 'Info';
-        subEl.textContent = 'Nube, IA y ajustes';
-        addBtn.classList.add('hidden');
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => window.switchTab(btn.dataset.tab));
-    });
-
-    // =========================================================================
-    // PESTAÑA 1: ARMARIO
-    // =========================================================================
-    function renderCategoryFilters() {
-      const container = document.getElementById('category-filters');
-      container.innerHTML = CATEGORIES.map(cat => {
-        const active = cat === state.selectedCategory;
-        return `<button onclick="setCategory('${cat}')" class="shrink-0 h-10 px-4 rounded-full text-xs font-semibold transition active:scale-95 ${
-          active ? 'bg-iosInk text-white shadow-sm' : 'bg-white text-gray-600 shadow-card'
-        }">${cat}</button>`;
-      }).join('');
-    }
-
-    window.setCategory = function(cat) {
-      state.selectedCategory = cat;
-      renderWardrobe();
-    };
-
-    function renderGarmentVisual(g) {
-      if (g.image) {
-        return `<img src="${g.image}" alt="${g.name}" class="w-full h-full object-contain" />`;
-      }
-      return getGarmentSVG(g.icon || 'default_item');
-    }
-
-    function renderWardrobe() {
-      renderCategoryFilters();
-      if (state.activeTab === 'wardrobe') {
-        document.getElementById('header-subtitle').textContent = `${state.data.garments.length} prendas en la nube`;
-      }
-
-      const list = state.selectedCategory === 'Todas'
-        ? state.data.garments
-        : state.data.garments.filter(g => g.category === state.selectedCategory);
-
-      const grid = document.getElementById('wardrobe-grid');
-      const empty = document.getElementById('wardrobe-empty');
-
-      if (list.length === 0) {
-        grid.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
-
-      empty.classList.add('hidden');
-      grid.innerHTML = list.map(g => {
-        const ds = daysSince(g.lastWorn);
-        const recentBadge = (ds !== null && ds < COOLDOWN_DAYS)
-          ? `<span class="absolute top-2 right-2 text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60 px-2 py-0.5 rounded-full">Hace ${ds === 0 ? 'hoy' : ds + 'd'}</span>`
-          : '';
-        return `
-          <button onclick="openGarmentModal('${g.id}')" class="text-left bg-white rounded-3xl p-2.5 shadow-card active:scale-[0.97] transition flex flex-col relative">
-            ${recentBadge}
-            <div class="catalog-thumb w-full rounded-2xl flex items-center justify-center p-2.5 overflow-hidden">
-              ${renderGarmentVisual(g)}
-            </div>
-            <div class="pt-2 px-1">
-              <p class="text-[13px] font-semibold text-iosInk truncate">${g.name}</p>
-              <p class="text-[11px] text-iosMuted truncate mt-0.5">${g.category} · ${g.color || 'Sin color'}</p>
-            </div>
-          </button>
-        `;
-      }).join('');
-    }
-
-    // =========================================================================
-    // MODAL PRENDA + ESCANEO REAL CON GEMINI API
-    // =========================================================================
-    window.openGarmentModal = function(id = null) {
-      const modal = document.getElementById('garment-modal');
-      const form = document.getElementById('garment-form');
-      form.reset();
-      state.uploadedOriginalDataUrl = null;
-      state.processedDataUrl = null;
-
-      const deleteBtn = document.getElementById('g-delete-btn');
-      const statsBox = document.getElementById('g-stats-box');
-      const previewImg = document.getElementById('g-preview-img');
-      const previewSvg = document.getElementById('g-preview-svg');
-
-      if (id) {
-        const g = state.data.garments.find(item => item.id === id);
-        if (!g) return;
-        document.getElementById('modal-garment-title').textContent = 'Editar prenda';
-        document.getElementById('g-id').value = g.id;
-        document.getElementById('g-name').value = g.name;
-        document.getElementById('g-category').value = g.category;
-        document.getElementById('g-color').value = g.color || '';
-        document.getElementById('g-season').value = g.season || 'Todo el año';
-        document.getElementById('g-tags').value = (g.tags || []).join(', ');
-        document.getElementById('g-wear-count').textContent = g.wearCount || 0;
-        document.getElementById('g-last-worn').textContent = g.lastWorn ? `Hace ${daysSince(g.lastWorn)} días (${g.lastWorn})` : 'Nunca';
-
-        if (g.image) {
-          state.uploadedOriginalDataUrl = g.image;
-          state.processedDataUrl = g.image;
-          previewImg.src = g.image;
-          previewImg.classList.remove('hidden');
-          previewSvg.classList.add('hidden');
-        } else {
-          previewImg.classList.add('hidden');
-          previewSvg.classList.remove('hidden');
-          previewSvg.innerHTML = getGarmentSVG(g.icon || 'default_item');
-        }
-
-        deleteBtn.classList.remove('hidden');
-        statsBox.classList.remove('hidden');
-      } else {
-        document.getElementById('modal-garment-title').textContent = 'Nueva prenda';
-        document.getElementById('g-id').value = '';
-        previewImg.classList.add('hidden');
-        previewSvg.classList.remove('hidden');
-        previewSvg.innerHTML = getGarmentSVG('default_item');
-        deleteBtn.classList.add('hidden');
-        statsBox.classList.add('hidden');
-      }
-
-      modal.classList.remove('hidden');
-      requestAnimationFrame(() => {
-        modal.querySelector('.sheet-backdrop').classList.remove('opacity-0');
-        modal.querySelector('.sheet-content').classList.remove('translate-y-full');
-      });
-    };
-
-    window.closeGarmentModal = function() {
-      const modal = document.getElementById('garment-modal');
-      modal.querySelector('.sheet-backdrop').classList.add('opacity-0');
-      modal.querySelector('.sheet-content').classList.add('translate-y-full');
-      setTimeout(() => modal.classList.add('hidden'), 260);
-    };
-
-    window.handleImageUpload = function(event) {
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        state.uploadedOriginalDataUrl = e.target.result;
-        window.reprocessCurrentImage();
-      };
-      reader.readAsDataURL(file);
-    };
-
-    window.reprocessCurrentImage = function() {
-      if (!state.uploadedOriginalDataUrl) return;
-      const shouldClean = document.getElementById('g-clean-bg').checked;
-      const img = new Image();
-      img.onload = () => {
-        const size = 480;
-        const canvas = document.getElementById('processor-canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, size, size);
-
-        const pad = 28;
-        const maxDim = size - pad * 2;
-        const scale = Math.min(maxDim / img.width, maxDim / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-
-        if (shouldClean) {
-          const imgData = ctx.getImageData(0, 0, size, size);
-          const data = imgData.data;
-          const samples = [0, (size - 1) * 4, ((size - 1) * size) * 4, ((size - 1) * size + (size - 1)) * 4];
-          let bgR = 0, bgG = 0, bgB = 0;
-          samples.forEach(idx => { bgR += data[idx]; bgG += data[idx + 1]; bgB += data[idx + 2]; });
-          bgR /= 4; bgG /= 4; bgB /= 4;
-          for (let i = 0; i < data.length; i += 4) {
-            let r = Math.min(255, Math.max(0, (data[i] - 128) * 1.08 + 134));
-            let g = Math.min(255, Math.max(0, (data[i + 1] - 128) * 1.08 + 134));
-            let b = Math.min(255, Math.max(0, (data[i + 2] - 128) * 1.08 + 134));
-            const nearWhite = r > 232 && g > 232 && b > 232;
-            const distBg = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-            if (nearWhite || distBg < 46) {
-              data[i] = 255; data[i + 1] = 255; data[i + 2] = 255;
-            } else {
-              data[i] = r; data[i + 1] = g; data[i + 2] = b;
-            }
-          }
-          ctx.putImageData(imgData, 0, 0);
-        }
-
-        const outUrl = canvas.toDataURL('image/jpeg', 0.8);
-        state.processedDataUrl = outUrl;
-        const previewImg = document.getElementById('g-preview-img');
-        const previewSvg = document.getElementById('g-preview-svg');
-        previewImg.src = outUrl;
-        previewImg.classList.remove('hidden');
-        previewSvg.classList.add('hidden');
-      };
-      img.src = state.uploadedOriginalDataUrl;
-    };
-
-    // Llamada real a Gemini API para escanear la foto y autocompletar metadatos
-    window.analyzePhotoWithGemini = async function() {
-      const imgUrl = state.processedDataUrl || state.uploadedOriginalDataUrl;
-      if (!imgUrl) {
-        showToast('Primero toma o sube una foto de la prenda');
-        return;
-      }
-      const btn = document.getElementById('btn-analyze-ai');
-      const textEl = document.getElementById('ai-analyze-text');
-      btn.disabled = true;
-      textEl.textContent = 'Analizando foto con Gemini IA...';
-
-      try {
-        const base64Data = imgUrl.split(',')[1];
-        const mimeType = imgUrl.startsWith('data:image/png') ? 'image/png' : 'image/jpeg';
-
-        const prompt = `Analiza esta foto de prenda de ropa y devuelve un objeto JSON con:
-- name: nombre corto y descriptivo en español (ej. "Camisa lino azul").
-- category: exactamente una de estas opciones: "Superiores", "Inferiores", "Abrigos", "Calzado", "Accesorios".
-- color: color principal en español.
-- season: exactamente una de estas opciones: "Todo el año", "Calor", "Frío", "Lluvia".
-- tags: lista de 2 a 4 etiquetas de estilo en minúsculas (ej. casual, trabajo, fiesta, deporte).`;
-
-        const payload = {
-          contents: [{
-            role: 'user',
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                name: { type: 'STRING' },
-                category: { type: 'STRING' },
-                color: { type: 'STRING' },
-                season: { type: 'STRING' },
-                tags: { type: 'ARRAY', items: { type: 'STRING' } }
-              },
-              propertyOrdering: ['name', 'category', 'color', 'season', 'tags']
-            }
-          }
-        };
-
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const response = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const result = await response.json();
-        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error('Sin respuesta de Gemini');
-        const info = JSON.parse(rawText);
-
-        if (info.name) document.getElementById('g-name').value = info.name;
-        if (['Superiores', 'Inferiores', 'Abrigos', 'Calzado', 'Accesorios'].includes(info.category)) {
-          document.getElementById('g-category').value = info.category;
-        }
-        if (info.color) document.getElementById('g-color').value = info.color;
-        if (['Todo el año', 'Calor', 'Frío', 'Lluvia'].includes(info.season)) {
-          document.getElementById('g-season').value = info.season;
-        }
-        if (Array.isArray(info.tags)) {
-          document.getElementById('g-tags').value = info.tags.join(', ');
-        }
-        showToast('Datos completados por Gemini IA');
-      } catch (err) {
-        console.error('Error analizando con Gemini:', err);
-        showToast('No se pudo analizar la foto con IA. Intenta de nuevo.');
-      } finally {
-        btn.disabled = false;
-        textEl.textContent = 'Analizar foto con Gemini IA';
-      }
-    };
-
-    document.getElementById('garment-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!currentUser || !db) return;
-
-      const id = document.getElementById('g-id').value || ('g_' + Date.now());
-      const existing = state.data.garments.find(g => g.id === id);
-
-      const docData = {
-        id,
-        name: document.getElementById('g-name').value.trim(),
-        category: document.getElementById('g-category').value,
-        color: document.getElementById('g-color').value.trim(),
-        season: document.getElementById('g-season').value,
-        tags: document.getElementById('g-tags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
-        icon: existing?.icon || 'default_item',
-        image: state.processedDataUrl !== null ? state.processedDataUrl : (existing?.image || null),
-        wearCount: existing?.wearCount || 0,
-        lastWorn: existing?.lastWorn || null
-      };
-
-      try {
-        await setDoc(doc(garmentsCol(), id), docData);
-        window.closeGarmentModal();
-        showToast(existing ? 'Prenda actualizada en la nube' : 'Prenda guardada en la nube');
-      } catch (err) {
-        console.error(err);
-        showToast('Error al guardar en Firebase');
-      }
-    });
-
-    window.deleteEditingGarment = async function() {
-      const id = document.getElementById('g-id').value;
-      if (!id || !currentUser || !db) return;
-      try {
-        await deleteDoc(doc(garmentsCol(), id));
-        for (const [dateKey, ids] of Object.entries(state.data.calendar)) {
-          if (ids.includes(id)) {
-            const next = ids.filter(x => x !== id);
-            if (next.length === 0) await deleteDoc(doc(calendarCol(), dateKey));
-            else await setDoc(doc(calendarCol(), dateKey), { dateKey, garmentIds: next });
-          }
-        }
-        window.closeGarmentModal();
-        showToast('Prenda eliminada de la nube');
-      } catch (err) {
-        console.error(err);
-        showToast('Error al eliminar');
-      }
-    };
-
-    window.markEditingGarmentUsedToday = async function() {
-      const id = document.getElementById('g-id').value;
-      if (!id) return;
-      await registerGarmentsOnDate([id], formatDateKey(new Date()));
-      window.closeGarmentModal();
-      showToast('Registrada como usada hoy');
-    };
-
-    // =========================================================================
-    // PESTAÑA 2: OUTFITS (REGLAS LOCALES + GEMINI IA)
-    // =========================================================================
-    document.querySelectorAll('.occ-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.selectedOccasion = btn.dataset.occasion;
-        updateOccasionButtons();
-        window.generateOutfit();
-      });
-    });
-
-    function updateOccasionButtons() {
-      document.querySelectorAll('.occ-btn').forEach(btn => {
-        const active = btn.dataset.occasion === state.selectedOccasion;
-        btn.className = `occ-btn h-11 rounded-2xl text-xs font-semibold transition active:scale-95 ${
-          active ? 'bg-iosInk text-white shadow-sm' : 'bg-iosBg text-gray-600'
-        }`;
-      });
-    }
-
-    function weightedPick(items) {
-      if (items.length === 0) return null;
-      const seasonSel = document.getElementById('outfit-season').value;
-      const occ = state.selectedOccasion.toLowerCase();
-
-      const scored = items.map(g => {
-        let weight = 100;
-        if ((g.tags || []).some(t => t.includes(occ))) weight += 60;
-        else weight -= 20;
-        if (seasonSel !== 'Todas') {
-          if (g.season === seasonSel || g.season === 'Todo el año') weight += 30;
-          else weight -= 35;
-        }
-        const ds = daysSince(g.lastWorn);
-        if (ds !== null && ds < COOLDOWN_DAYS) {
-          weight *= 0.08 + (ds / COOLDOWN_DAYS) * 0.22;
-        }
-        return { item: g, weight: Math.max(4, weight) };
-      });
-
-      const total = scored.reduce((s, x) => s + x.weight, 0);
-      let r = Math.random() * total;
-      for (const entry of scored) {
-        r -= entry.weight;
-        if (r <= 0) return entry.item;
-      }
-      return scored[0].item;
-    }
-
-    window.generateOutfit = function() {
-      updateOccasionButtons();
-      document.getElementById('outfit-ai-reason').classList.add('hidden');
-      const byCat = (cat) => state.data.garments.filter(g => g.category === cat);
-      const top = weightedPick(byCat('Superiores'));
-      const bottom = weightedPick(byCat('Inferiores'));
-      const shoes = weightedPick(byCat('Calzado'));
-      const coats = byCat('Abrigos');
-      const seasonSel = document.getElementById('outfit-season').value;
-      const coat = (coats.length > 0 && (seasonSel === 'Frío' || seasonSel === 'Lluvia' || Math.random() > 0.35)) ? weightedPick(coats) : null;
-
-      state.currentOutfit = [top, bottom, shoes, coat].filter(Boolean);
-      renderOutfit();
-    };
-
-    window.generateOutfitWithGemini = async function() {
-      if (state.data.garments.length === 0) {
-        showToast('Agrega prendas primero');
-        return;
-      }
-      const btn = document.getElementById('btn-ai-outfit');
-      btn.disabled = true;
-      const originalHtml = btn.innerHTML;
-      btn.textContent = 'Pensando el mejor outfit con Gemini IA...';
-
-      try {
-        const occ = state.selectedOccasion;
-        const season = document.getElementById('outfit-season').value;
-        const summary = state.data.garments.map(g => ({
-          id: g.id, name: g.name, category: g.category, color: g.color, season: g.season, tags: g.tags,
-          daysSinceWorn: daysSince(g.lastWorn) ?? 'nunca'
-        }));
-
-        const prompt = `Eres un estilista personal. Con base en este armario real en JSON, crea el mejor outfit para la ocasión "${occ}" y temporada "${season}".
-Da MENOR prioridad a las prendas con daysSinceWorn menor a 7 (pero no las prohíbas si no hay otra opción).
-Armario: ${JSON.stringify(summary)}
-Devuelve JSON con:
-- selectedIds: arreglo con los ids de las prendas elegidas (idealmente 1 superior, 1 inferior, 1 calzado y opcional 1 abrigo).
-- reason: explicación breve en español (máximo 2 frases) de por qué combinan bien.`;
-
-        const payload = {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: 'OBJECT',
-              properties: {
-                selectedIds: { type: 'ARRAY', items: { type: 'STRING' } },
-                reason: { type: 'STRING' }
-              },
-              propertyOrdering: ['selectedIds', 'reason']
-            }
-          }
-        };
-
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-        const response = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const result = await response.json();
-        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error('Sin respuesta');
-        const parsed = JSON.parse(rawText);
-
-        const chosen = (parsed.selectedIds || [])
-          .map(id => state.data.garments.find(g => g.id === id))
-          .filter(Boolean);
-
-        if (chosen.length > 0) {
-          state.currentOutfit = chosen;
-          const reasonBox = document.getElementById('outfit-ai-reason');
-          reasonBox.textContent = `Gemini IA: ${parsed.reason || 'Combinación equilibrada según tu armario y rotación.'}`;
-          reasonBox.classList.remove('hidden');
-          renderOutfit();
-          showToast('Outfit sugerido por Gemini IA');
-        } else {
-          window.generateOutfit();
-        }
-      } catch (e) {
-        console.error(e);
-        showToast('Error consultando Gemini IA. Usando reglas locales.');
-        window.generateOutfit();
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHtml;
-      }
-    };
-
-    function renderOutfit() {
-      const container = document.getElementById('outfit-items');
-      const alertBox = document.getElementById('outfit-recency-alert');
-      const alertText = document.getElementById('outfit-recency-text');
-      const compatEl = document.getElementById('outfit-compat');
-      const badgeEl = document.getElementById('outfit-score-badge');
-
-      const recentItems = state.currentOutfit.filter(g => {
-        const ds = daysSince(g.lastWorn);
-        return ds !== null && ds < COOLDOWN_DAYS;
-      });
-
-      if (recentItems.length > 0) {
-        alertText.textContent = `Usada recientemente · Baja prioridad: ${recentItems.map(g => `${g.name} (hace ${daysSince(g.lastWorn)}d)`).join(', ')}.`;
-        alertBox.classList.remove('hidden');
-      } else {
-        alertBox.classList.add('hidden');
-      }
-
-      const score = Math.max(72, 98 - recentItems.length * 8);
-      badgeEl.textContent = `${score}%`;
-      compatEl.textContent = recentItems.length === 0
-        ? 'Compatibilidad alta · Rotación equilibrada'
-        : 'Compatibilidad media · Incluye prenda reciente';
-
-      container.innerHTML = state.currentOutfit.map(g => {
-        const ds = daysSince(g.lastWorn);
-        const isRecent = ds !== null && ds < COOLDOWN_DAYS;
-        return `
-          <div class="rounded-2xl bg-iosBg/60 border border-iosLine/60 p-2.5 flex flex-col">
-            <div class="catalog-thumb w-full rounded-xl p-2 flex items-center justify-center relative">
-              ${isRecent ? `<span class="absolute top-1.5 right-1.5 text-[9px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">Hace ${ds === 0 ? 'hoy' : ds + 'd'}</span>` : ''}
-              ${renderGarmentVisual(g)}
-            </div>
-            <p class="text-xs font-semibold text-iosInk truncate mt-2">${g.name}</p>
-            <p class="text-[10px] text-iosMuted">${g.category}</p>
-          </div>
-        `;
-      }).join('');
-    }
-
-    window.wearCurrentOutfitToday = async function() {
-      if (state.currentOutfit.length === 0) return;
-      await registerGarmentsOnDate(state.currentOutfit.map(g => g.id), formatDateKey(new Date()));
-      showToast('Outfit guardado en Firebase para hoy');
-      renderOutfit();
-    };
-
-    async function registerGarmentsOnDate(ids, dateKey) {
-      if (!currentUser || !db) return;
-      const existingIds = state.data.calendar[dateKey] || [];
-      const merged = Array.from(new Set([...existingIds, ...ids]));
-      await setDoc(doc(calendarCol(), dateKey), { dateKey, garmentIds: merged });
-
-      for (const id of ids) {
-        const g = state.data.garments.find(item => item.id === id);
-        if (g) {
-          const updated = {
-            ...g,
-            wearCount: (g.wearCount || 0) + 1,
-            lastWorn: (!g.lastWorn || dateKey >= g.lastWorn) ? dateKey : g.lastWorn
-          };
-          await setDoc(doc(garmentsCol(), id), updated);
-        }
-      }
-    }
-
-    // =========================================================================
-    // PESTAÑA 3: CALENDARIO EN FIREBASE
-    // =========================================================================
-    window.changeMonth = function(delta) {
-      state.calendarMonth.setMonth(state.calendarMonth.getMonth() + delta);
-      renderCalendar();
-    };
-
-    function renderCalendar() {
-      const year = state.calendarMonth.getFullYear();
-      const month = state.calendarMonth.getMonth();
-      document.getElementById('calendar-month-label').textContent =
-        state.calendarMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
-
-      const firstDay = new Date(year, month, 1);
-      const startWeekday = (firstDay.getDay() + 6) % 7;
-      const daysInMonth = new Date(year, month + 1, 0).getDate();
-      const todayKey = formatDateKey(new Date());
-
-      let html = '';
-      for (let i = 0; i < startWeekday; i++) html += `<div></div>`;
-      for (let d = 1; d <= daysInMonth; d++) {
-        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const hasItems = (state.data.calendar[key] || []).length > 0;
-        const isSelected = key === state.selectedDateKey;
-        const isToday = key === todayKey;
-        html += `
-          <button onclick="selectDate('${key}')" class="h-11 flex flex-col items-center justify-center rounded-2xl transition active:scale-90 ${
-            isSelected ? 'bg-iosInk text-white font-bold' : isToday ? 'bg-blue-50 text-iosAccent font-bold' : 'text-iosInk hover:bg-gray-100'
-          }">
-            <span class="text-xs leading-none">${d}</span>
-            <span class="w-1.5 h-1.5 rounded-full mt-1 ${hasItems ? (isSelected ? 'bg-white' : 'bg-iosAccent') : 'bg-transparent'}"></span>
-          </button>
-        `;
-      }
-      document.getElementById('calendar-grid').innerHTML = html;
-      renderSelectedDay();
-      renderCooldownList();
-    }
-
-    window.selectDate = function(key) {
-      state.selectedDateKey = key;
-      renderCalendar();
-    };
-
-    function renderSelectedDay() {
-      const todayKey = formatDateKey(new Date());
-      document.getElementById('selected-date-label').textContent =
-        state.selectedDateKey === todayKey ? 'Hoy (' + state.selectedDateKey + ')' : state.selectedDateKey;
-
-      const ids = state.data.calendar[state.selectedDateKey] || [];
-      const container = document.getElementById('selected-day-items');
-      if (ids.length === 0) {
-        container.innerHTML = `<p class="text-xs text-iosMuted py-3 text-center">No hay prendas registradas para este día.</p>`;
-        return;
-      }
-
-      container.innerHTML = ids.map(id => {
-        const g = state.data.garments.find(item => item.id === id);
-        if (!g) return '';
-        return `
-          <div class="flex items-center gap-3 p-2 rounded-2xl bg-iosBg">
-            <div class="w-11 h-11 rounded-xl bg-white p-1 shrink-0 flex items-center justify-center">${renderGarmentVisual(g)}</div>
-            <div class="flex-1 min-w-0">
-              <p class="text-xs font-semibold text-iosInk truncate">${g.name}</p>
-              <p class="text-[10px] text-iosMuted">${g.category}</p>
-            </div>
-            <button onclick="removeGarmentFromDay('${id}')" class="w-9 h-9 rounded-xl text-gray-400 hover:text-red-500 flex items-center justify-center">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    window.removeGarmentFromDay = async function(id) {
-      const key = state.selectedDateKey;
-      const current = state.data.calendar[key] || [];
-      const next = current.filter(x => x !== id);
-      if (next.length === 0) await deleteDoc(doc(calendarCol(), key));
-      else await setDoc(doc(calendarCol(), key), { dateKey: key, garmentIds: next });
-      showToast('Prenda quitada del día');
-    };
-
-    function renderCooldownList() {
-      const container = document.getElementById('cooldown-list');
-      const items = state.data.garments
-        .map(g => ({ g, ds: daysSince(g.lastWorn) }))
-        .filter(x => x.ds !== null && x.ds < COOLDOWN_DAYS)
-        .sort((a, b) => a.ds - b.ds);
-
-      if (items.length === 0) {
-        container.innerHTML = `<p class="text-xs text-iosMuted text-center py-2">Todas tus prendas están con frecuencia normal.</p>`;
-        return;
-      }
-
-      container.innerHTML = items.map(({ g, ds }) => {
-        const remaining = COOLDOWN_DAYS - ds;
-        const pct = Math.round((ds / COOLDOWN_DAYS) * 100);
-        return `
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-iosBg p-1 shrink-0">${renderGarmentVisual(g)}</div>
-            <div class="flex-1 min-w-0">
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-semibold text-iosInk truncate">${g.name}</span>
-                <span class="text-[10px] text-amber-700 font-medium shrink-0 ml-2">Faltan ${remaining}d</span>
-              </div>
-              <div class="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                <div class="h-full bg-amber-400 rounded-full" style="width: ${Math.max(10, pct)}%"></div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    window.openDayPickerModal = function() {
-      const modal = document.getElementById('day-picker-modal');
-      document.getElementById('day-picker-list').innerHTML = state.data.garments.map(g => `
-        <button onclick="addGarmentToSelectedDay('${g.id}')" class="w-full flex items-center gap-3 p-2.5 rounded-2xl bg-iosBg active:scale-[0.98] transition text-left">
-          <div class="w-11 h-11 rounded-xl bg-white p-1 shrink-0">${renderGarmentVisual(g)}</div>
-          <div class="flex-1 min-w-0">
-            <p class="text-xs font-semibold text-iosInk truncate">${g.name}</p>
-            <p class="text-[10px] text-iosMuted">${g.category} · ${g.color || ''}</p>
-          </div>
-          <span class="text-xs font-bold text-iosAccent">+</span>
-        </button>
-      `).join('');
-
-      modal.classList.remove('hidden');
-      requestAnimationFrame(() => {
-        modal.querySelector('.sheet-backdrop').classList.remove('opacity-0');
-        modal.querySelector('.sheet-content').classList.remove('translate-y-full');
-      });
-    };
-
-    window.closeDayPickerModal = function() {
-      const modal = document.getElementById('day-picker-modal');
-      modal.querySelector('.sheet-backdrop').classList.add('opacity-0');
-      modal.querySelector('.sheet-content').classList.add('translate-y-full');
-      setTimeout(() => modal.classList.add('hidden'), 260);
-    };
-
-    window.addGarmentToSelectedDay = async function(id) {
-      await registerGarmentsOnDate([id], state.selectedDateKey);
-      window.closeDayPickerModal();
-      showToast('Prenda añadida al día');
-    };
-
-    // =========================================================================
-    // PESTAÑA 4: EXPORTAR Y RESTABLECER
-    // =========================================================================
-    window.exportBackupJSON = function() {
-      const blob = new Blob([JSON.stringify(state.data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mi-armario-ia-respaldo-${formatDateKey()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Respaldo JSON descargado');
-    };
-
-    window.openResetConfirm = function() {
-      const m = document.getElementById('reset-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    };
-
-    window.closeResetConfirm = function() {
-      const m = document.getElementById('reset-modal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    };
-
-    window.confirmResetData = async function() {
-      if (!currentUser || !db) return;
-      for (const g of state.data.garments) await deleteDoc(doc(garmentsCol(), g.id));
-      for (const dateKey of Object.keys(state.data.calendar)) await deleteDoc(doc(calendarCol(), dateKey));
-      seededOnce = false;
-      await seedFirestoreIfEmpty();
-      state.currentOutfit = [];
-      window.closeResetConfirm();
-      window.switchTab('wardrobe');
-    };
-
-    window.addEventListener('DOMContentLoaded', () => {
-      updateOccasionButtons();
-      initFirebase();
-    });
-  </script>
-</body>
-</html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Armario">
+<title>Mi Armario</title>
+<link rel="apple-touch-icon" id="ic">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f4;--card:#fff;--ink:#17203a;--mut:#5d667d;--ac:#2746d8;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,sans-serif;padding:env(safe-area-inset-top) 16px 110px}
+h1,h2{font-family:'Bricolage Grotesque',sans-serif;margin:18px 0 12px}h1{font-size:34px}h2{font-size:20px}
+button,select,input,.btn{font:inherit;min-height:44px;border-radius:10px;border:1px solid #c5cbda;background:var(--card);color:var(--ink);padding:8px 14px}
+.p,nav .on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.btn{display:inline-flex;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.it{background:var(--card);padding:0 0 8px;text-align:center;overflow:hidden;border-bottom:3px solid var(--ink)}
+.it img{width:100%;aspect-ratio:1;object-fit:contain;display:block;background:#fff}
+.it small{display:block;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+nav button{flex:1;padding:4px;font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal button{padding:0;min-width:0}.cal .u{background:#dbe2ff;font-weight:700}.cal .sel{outline:3px solid var(--ac)}
+dialog{width:94%;max-height:90vh;border:0;border-radius:16px;padding:16px;background:var(--bg);color:var(--ink)}
+dialog img{width:100%;max-height:40vh;object-fit:contain;background:#fff}
+dialog label{display:block;margin-top:8px}dialog input:not([type=checkbox]),dialog select{width:100%}
+#msg{position:fixed;left:16px;right:16px;bottom:90px;background:var(--ink);color:#fff;padding:12px;border-radius:10px;z-index:9}
+#msg:empty{display:none}
+</style></head><body>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<div id="msg" role="status"></div>
+<nav id="nav"></nav>
+<script type="module">
+const $=s=>document.querySelector(s), app=$('#app'), dlg=$('#dlg');
+const CATS=['Superior','Inferior','Vestido','Calzado','Abrigo','Accesorio'];
+const SEAS=['Todo el año','Calor','Fresco'];
+const COLS={negro:'#151515',blanco:'#f4f4f2',crema:'#efe6cc','gris claro':'#c4c6c8',gris:'#85878a','gris oscuro':'#46484c',beige:'#d3bd98',camel:'#b0814f','marrón':'#654331',vinotinto:'#6e1a2e',rojo:'#c4232b',coral:'#ee7265',naranja:'#e97724',mostaza:'#c99a22',amarillo:'#f0d033','amarillo pastel':'#f5e9a0','verde menta':'#aadfc4',verde:'#2f8a48','verde oliva':'#6b6b34','verde oscuro':'#1e4a33',turquesa:'#24aeb0','azul bebé':'#bcd6ee','azul cielo':'#79b8e8',azul:'#2a67b8','azul rey':'#2339b0','azul marino':'#1b2547',denim:'#54708f',lila:'#bfa6dc',morado:'#6b3a94','rosa pastel':'#f4c3cf',rosa:'#e57f9f',fucsia:'#cc2378'};
+const NEU=['negro','blanco','crema','gris claro','gris','gris oscuro','beige','camel','marrón','azul marino','denim'];
+const PR={Franela:'Superior',Camisa:'Superior',Blusa:'Superior','Suéter':'Superior',Top:'Superior','Pantalón':'Inferior',Jean:'Inferior',Short:'Inferior',Falda:'Inferior',Vestido:'Vestido',Zapatos:'Calzado','Zapatos deportivos':'Calzado',Sandalias:'Calzado',Botas:'Calzado',Chaqueta:'Abrigo',Abrigo:'Abrigo',Bolso:'Accesorio',Gorra:'Accesorio',Accesorio:'Accesorio'};
+const DEF={Superior:'Franela',Inferior:'Pantalón',Vestido:'Vestido',Calzado:'Zapatos',Abrigo:'Chaqueta',Accesorio:'Accesorio'};
+function autoName(k,c){const fem=/^(Franela|Camisa|Blusa|Falda|Chaqueta|Gorra|Sandalias|Botas)$/.test(k),pl=/^(Zapatos|Sandalias|Botas)/.test(k);
+ if(/^(negro|blanco|rojo|amarillo|morado)$/.test(c)){if(fem)c=c.slice(0,-1)+'a';if(pl)c+='s'}return k+' '+c}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>new Date().toLocaleDateString('sv');
+const say=(t,ms=3000)=>{$('#msg').textContent=t;clearTimeout(say.t);if(ms)say.t=setTimeout(()=>$('#msg').textContent='',ms)};
+
+// Datos: solo en este teléfono (IndexedDB)
+let D={items:[],uses:{}}, tab='Armario', filter='', sel=today(), month=new Date(), looks=[], season='';
+const db=await new Promise((ok,no)=>{const r=indexedDB.open('armario',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+D=await new Promise(ok=>{const r=db.transaction('kv').objectStore('kv').get('d');r.onsuccess=()=>ok(r.result||D)});
+const save=()=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(D,'d');t.onabort=()=>say('No se pudo guardar. Revisa el espacio libre.')};
+navigator.storage?.persist?.();
+
+// Imagen
+const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+async function toCanvas(blob,max=900){const b=await createImageBitmap(blob),k=Math.min(1,max/Math.max(b.width,b.height)),c=canvas(b.width*k|0,b.height*k|0);c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c}
+function simpleCut(c){ // respaldo: borra el fondo liso conectado a los bordes
+ const x=c.getContext('2d'),w=c.width,h=c.height,im=x.getImageData(0,0,w,h),d=im.data;
+ const bg=[0,1,2].map(k=>[0,w-1,w*(h-1),w*h-1].reduce((s,p)=>s+d[p*4+k],0)/4);
+ const seen=new Uint8Array(w*h),q=[];
+ const add=p=>{if(seen[p])return;seen[p]=1;if(Math.hypot(d[p*4]-bg[0],d[p*4+1]-bg[1],d[p*4+2]-bg[2])<55){d[p*4+3]=0;q.push(p)}};
+ for(let i=0;i<w;i++){add(i);add(w*(h-1)+i)}for(let j=0;j<h;j++){add(w*j);add(w*j+w-1)}
+ while(q.length){const p=q.pop(),i=p%w;if(i)add(p-1);if(i<w-1)add(p+1);if(p>=w)add(p-w);if(p<w*(h-1))add(p+w)}
+ x.putImageData(im,0,0);return c}
+function lab(r,g,b){const f=v=>(v/=255)>.04045?((v+.055)/1.055)**2.4:v/12.92,[R,G,B]=[r,g,b].map(f),h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+ const x=h((.4124*R+.3576*G+.1805*B)/.9505),y=h(.2126*R+.7152*G+.0722*B),z=h((.0193*R+.1192*G+.9505*B)/1.089);return[116*y-16,500*(x-y),200*(y-z)]}
+function colorName(r,g,b){const a=lab(r,g,b);let best,min=1e9;for(const[n,x]of Object.entries(COLS)){const c=lab(...[1,3,5].map(i=>parseInt(x.length===7?x.substr(i,2):'00',16))),d=Math.hypot((a[0]-c[0])*.8,a[1]-c[1],a[2]-c[2]);if(d<min){min=d;best=n}}return best}
+function catalog(c){ // recorta, centra sobre blanco y detecta color
+ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n={};
+ let x0=c.width,y0=c.height,x1=0,y1=0;
+ for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){const p=(y*c.width+x)*4;if(d[p+3]<128)continue;
+  x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+  const k=(d[p]>>5)*64+(d[p+1]>>5)*8+(d[p+2]>>5),v=n[k]||=[0,0,0,0];v[0]++;v[1]+=d[p];v[2]+=d[p+1];v[3]+=d[p+2]}
+ if(x1<=x0){x0=y0=0;x1=c.width;y1=c.height}
+ const o=canvas(800,800),g=o.getContext('2d'),w=x1-x0,h=y1-y0,k=720/Math.max(w,h);
+ g.fillStyle='#fff';g.fillRect(0,0,800,800);g.drawImage(c,x0,y0,w,h,400-w*k/2,400-h*k/2,w*k,h*k);
+ return{img:o.toDataURL('image/jpeg',.85),color:(v=>v?colorName(v[1]/v[0],v[2]/v[0],v[3]/v[0]):'gris')(Object.values(n).sort((a,b)=>b[0]-a[0])[0])}}
+
+// IA en el teléfono (descarga los modelos, las fotos no se envían)
+let clip;
+async function removeAI(c){const m=await import('https://esm.sh/@imgly/background-removal@1.5.5');
+ const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+ return toCanvas(await m.removeBackground(blob,{model:'isnet_quint8'}))}
+async function classify(url){
+ if(!clip){const t=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');clip=await t.pipeline('image-classification','onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',{dtype:'fp32'})}
+ const map=[['Zapatos deportivos',/running shoe/i],['Sandalias',/sandal|clog/i],['Botas',/boot/i],['Zapatos',/shoe|loafer/i],['Suéter',/sweatshirt|cardigan/i],['Chaqueta',/coat|cloak|poncho|^suit/i],['Vestido',/gown|sarong|hoopskirt/i],['Jean',/jean/i],['Short',/trunks/i],['Falda',/skirt/i],['Franela',/jersey|t-shirt/i],['Bolso',/bag|backpack|purse/i],['Gorra',/hat|cap\b/i],['Accesorio',/sunglass|wallet|tie\b|sock|mitten|scarf|stole/i]];
+ for(const r of await clip(url,{top_k:8})){const m=map.find(x=>x[1].test(r.label));if(m)return m[0]}}
+const PROMPT='Recrea esta misma prenda como foto de catálogo de tienda: vista frontal, extendida y simétrica, sin arrugas, sin manos ni personas, luz suave y fondo blanco puro, formato cuadrado. Conserva exactamente el color, la forma, la tela, el estampado y los logos. No inventes detalles.';
+async function gemini(model,url,text){
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':localStorage.key},body:JSON.stringify({contents:[{parts:[{text},{inline_data:{mime_type:'image/jpeg',data:url.split(',')[1]}}]}]})});
+ const j=await r.json();if(!r.ok)throw Error(j.error?.message||r.status);return j.candidates?.[0]?.content?.parts||[]}
+async function fit(blob){const c=await toCanvas(blob),o=canvas(800,800),g=o.getContext('2d'),k=800/Math.max(c.width,c.height);g.fillStyle='#fff';g.fillRect(0,0,800,800);g.drawImage(c,400-c.width*k/2,400-c.height*k/2,c.width*k,c.height*k);return o.toDataURL('image/jpeg',.88)}
+async function addPhotos(files){
+ for(const f of files){
+  const orig=await toCanvas(f);let cut,how;
+  const px=orig.getContext('2d').getImageData(0,0,orig.width,orig.height).data;
+  let clear=0;for(let p=3;p<px.length;p+=4)if(px[p]<128)clear++;
+  if(clear>px.length/80){cut=orig;how='Foto ya recortada: le puse fondo blanco'}
+  else if(localStorage.bg!=='0'){
+   say('Quitando el fondo con IA. La primera vez tarda…',0);localStorage.busy='bg';
+   try{cut=await removeAI(orig);how='Fondo quitado con IA'}
+   catch(e){cut=simpleCut(await toCanvas(f));how='La IA no cargó: usé el recorte simple'}
+   delete localStorage.busy}
+  else{cut=simpleCut(await toCanvas(f));how='Usé el recorte simple'}
+  const it={id:crypto.randomUUID?.()||String(Date.now()),name:'',kind:'Franela',cat:'Superior',season:SEAS[0],...catalog(cut)};
+  it.name=autoName(it.kind,it.color);
+  D.items.push(it);save(); // se guarda antes de analizar
+  if(localStorage.tipo!=='0'){say('Identificando la prenda…',0);localStorage.busy='tipo';let k;
+   try{if(localStorage.key)k=(await gemini('gemini-3.8-flash',it.img,'Responde solo con una opción de esta lista que describa la prenda: '+Object.keys(PR).join(', '))).map(p=>p.text||'').join('').trim()}catch(e){}
+   try{if(!PR[k])k=await classify(it.img)}catch(e){}
+   if(PR[k]){it.kind=k;it.cat=PR[k];it.name=autoName(k,it.color);save()}else how+='. No reconocí la prenda: elígela tú';
+   delete localStorage.busy}
+  say(how,5000);
+  await edit({...it},catalog(orig).img)
+ }}
+const opts=(a,v)=>a.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('');
+function edit(it,raw){return new Promise(done=>{
+ const old=D.items.find(i=>i.id===it.id);it.kind||=DEF[it.cat];
+ dlg.innerHTML=`<img id="pv" src="${it.img}" alt="Prenda">
+ <div class="row"><button class="p" id="gen3">Recrear como catálogo</button><label class="btn">Cambiar foto<input id="rep" type="file" accept="image/*" hidden></label><button id="cp">Copiar instrucción</button>${raw?'<button id="raw">Usar sin recorte</button>':''}</div><p id="st" role="status"></p>
+ <label>Prenda<select id="k">${opts(Object.keys(PR),it.kind)}</select></label>
+ <label>Color<select id="co">${opts(Object.keys(COLS),it.color)}</select></label>
+ <label>Nombre<input id="n" value="${esc(it.name||autoName(it.kind,it.color))}"></label>
+ <label>Temporada<select id="s">${opts(SEAS,it.season)}</select></label>
+ <div class="row"><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>${old?'<button id="del">Eliminar</button>':''}</div>`;
+ const show=u=>$('#pv').src=it.img=u, st=t=>$('#st').textContent=t;
+ $('#k').onchange=$('#co').onchange=()=>$('#n').value=autoName($('#k').value,$('#co').value);
+ if(raw)$('#raw').onclick=()=>show(raw);
+ $('#cp').onclick=()=>navigator.clipboard.writeText(PROMPT).then(()=>st('Instrucción copiada'),()=>st('No pude copiarla'));
+ $('#rep').onchange=async e=>{if(e.target.files[0])show(await fit(e.target.files[0]))};
+ $('#gen3').onclick=async e=>{const b=e.target;if(!localStorage.key)return st('Falta tu clave de Google en Ajustes. Sin clave: usa Copiar instrucción y la app Gemini.');
+  b.disabled=true;st('Recreando la prenda…');
+  try{const p=(await gemini('gemini-nano-banana-2.1',it.img,PROMPT)).find(p=>p.inlineData);if(!p)throw Error('No devolvió imagen');
+   show(await fit(await(await fetch(`data:${p.inlineData.mimeType};base64,${p.inlineData.data}`)).blob()));st('Compara con tu prenda. Si no es fiel, toca Cancelar.')}
+  catch(x){st('No se pudo: '+x.message)}b.disabled=false};
+ $('#ok').onclick=()=>{Object.assign(it,{name:$('#n').value,kind:$('#k').value,cat:PR[$('#k').value],color:$('#co').value,season:$('#s').value});const n=D.items.findIndex(i=>i.id===it.id);if(n<0)D.items.push(it);else D.items[n]=it;save();dlg.close()};
+ $('#no').onclick=()=>dlg.close();
+ if(old)$('#del').onclick=e=>{if(e.target.dataset.sure){D.items=D.items.filter(i=>i.id!==it.id);save();dlg.close()}else{e.target.dataset.sure=1;e.target.textContent='Toca otra vez para eliminar'}};
+ dlg.onclose=()=>{render();done()};dlg.showModal()})}
+
+// Outfits: reglas de color + menos probabilidad si se usó hace poco
+const lastUse=id=>Object.keys(D.uses).filter(d=>D.uses[d].includes(id)&&d<=today()).sort().pop();
+function weight(i){const l=lastUse(i.id);if(!l)return 1;const days=(new Date(today())-new Date(l))/864e5;return 1-.85*Math.max(0,(14-days)/14)}
+function pick(a){let r=Math.random()*a.reduce((s,i)=>s+weight(i),0);return a.find(i=>(r-=weight(i))<=0)||a[0]}
+function suggest(){
+ const by=c=>D.items.filter(i=>i.cat===c&&(!season||i.season===season||i.season===SEAS[0]));
+ const found=new Map();
+ for(let n=0;n<300;n++){
+  const dress=by('Vestido'),top=by('Superior'),bot=by('Inferior');
+  const useD=dress.length&&(!top.length||!bot.length||Math.random()<.25);
+  if(!useD&&(!top.length||!bot.length))break;
+  const o=useD?[pick(dress)]:[pick(top),pick(bot)];
+  if(by('Calzado').length)o.push(pick(by('Calzado')));
+  if(season==='Fresco'&&by('Abrigo').length)o.push(pick(by('Abrigo')));
+  const strong=new Set(o.map(i=>i.color).filter(c=>!NEU.includes(c)));
+  const score=(strong.size<2?1:.3)*o.reduce((s,i)=>s*weight(i),1)*(.6+Math.random()*.4);
+  found.set(o.map(i=>i.id).join(),{o,score,why:strong.size===0?'Tonos neutros':strong.size===1?'Un color protagonista con neutros':'Mezcla atrevida de colores'})}
+ looks=[...found.values()].sort((a,b)=>b.score-a.score).slice(0,3)}
+function mark(date,ids){D.uses[date]=[...new Set([...(D.uses[date]||[]),...ids])];save()}
+
+const card=i=>`<button class="it" data-id="${esc(i.id)}"><img src="${i.img}" alt=""><b>${esc(i.name||i.cat)}</b><small>${esc(i.color)}${lastUse(i.id)?', usado '+lastUse(i.id).slice(5).split('-').reverse().join('/'):''}</small></button>`;
+function render(){
+ $('#nav').innerHTML=['Armario','Outfits','Calendario','Ajustes'].map(t=>`<button class="${t===tab?'on':''}" data-tab="${t}">${t}</button>`).join('');
+ let h=`<h1>${tab}</h1>`;
+ if(tab==='Armario'){
+  const list=D.items.filter(i=>!filter||i.cat===filter);
+  h+=`<label class="btn p">Añadir prendas<input id="file" type="file" accept="image/*" multiple hidden></label>
+  <div class="row"><select id="f" aria-label="Filtrar"><option value="">Todas</option>${opts(CATS,filter)}</select></div>
+  <div class="grid">${list.map(card).join('')}</div>${list.length?'':'<p>Fotografía tu primera prenda, extendida sobre un fondo liso que contraste.</p>'}`}
+ if(tab==='Outfits'){
+  h+=`<div class="row"><select id="se" aria-label="Clima"><option value="">Cualquier clima</option>${opts(SEAS.slice(1),season)}</select><button class="p" id="gen">Crear outfits</button></div>`;
+  h+=looks.map((l,n)=>`<h2>${l.why}</h2><div class="grid">${l.o.map(card).join('')}</div><div class="row"><button class="p" data-wear="${n}">Lo uso hoy</button><a class="btn" target="_blank" href="https://www.pinterest.com/search/pins/?q=${encodeURIComponent('outfit '+l.o.map(i=>i.cat+' '+i.color).join(' '))}">Ver ideas en Pinterest</a></div>`).join('')||'<p>Necesitas al menos una prenda superior y una inferior, o un vestido.</p>'}
+ if(tab==='Calendario'){
+  const y=month.getFullYear(),m=month.getMonth(),off=(new Date(y,m,1).getDay()+6)%7;
+  h+=`<div class="row"><button data-m="-1" aria-label="Mes anterior">‹</button><h2>${month.toLocaleDateString('es',{month:'long',year:'numeric'})}</h2><button data-m="1" aria-label="Mes siguiente">›</button></div><div class="cal">${[...'LMMJVSD'].map(d=>`<b>${d}</b>`).join('')}${'<i></i>'.repeat(off)}`;
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=new Date(y,m,d).toLocaleDateString('sv');h+=`<button data-d="${k}" class="${D.uses[k]?.length?'u':''} ${k===sel?'sel':''}">${d}</button>`}
+  const used=D.items.filter(i=>D.uses[sel]?.includes(i.id));
+  h+=`</div><h2>${sel.split('-').reverse().join('/')}</h2><div class="grid">${used.map(card).join('')}</div><div class="row">${sel<=today()?'<select id="add"><option value="">Añadir prenda usada…</option>'+D.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name||i.cat+' '+i.color)}</option>`).join('')+'</select>':''}${used.length?'<button id="clr">Borrar este día</button>':''}</div>`}
+ if(tab==='Ajustes')h+=`<p>Tus prendas se guardan en este teléfono. Haz una copia de vez en cuando: si borras los datos de Safari, se pierden.</p>
+  <p><label><input type="checkbox" id="bgai" ${localStorage.bg!=='0'?'checked':''}> Quitar el fondo con IA </label></p>
+  <p><label><input type="checkbox" id="ai" ${localStorage.tipo!=='0'?'checked':''}> Identificar el tipo de prenda con IA </label></p>
+  <label>Clave de Google (Gemini), opcional y de pago<br><input id="key" type="password" value="${esc(localStorage.key||'')}" style="width:100%"></label>
+  <p>Con clave, la foto de la prenda se envía a Google para recrearla e identificarla.</p>
+  <div class="row"><button id="exp">Guardar copia</button><label class="btn">Restaurar copia<input id="imp" type="file" accept=".json" hidden></label></div>`;
+ app.innerHTML=h}
+
+document.onclick=e=>{const b=e.target.closest('button');if(!b||dlg.contains(b))return;const d=b.dataset;
+ if(d.tab){tab=d.tab;render()}
+ else if(d.id)edit({...D.items.find(i=>i.id===d.id)}).then(()=>{looks=[];render()});
+ else if(d.wear){mark(today(),looks[d.wear].o.map(i=>i.id));say('Registrado hoy. Saldrá menos durante unos días');render()}
+ else if(d.m){month=new Date(month.getFullYear(),month.getMonth()+ +d.m,1);render()}
+ else if(d.d){sel=d.d;render()}
+ else if(b.id==='gen'){suggest();render()}
+ else if(b.id==='clr'){delete D.uses[sel];save();render()}
+ else if(b.id==='exp'){const f=new File([JSON.stringify(D)],'copia-armario.json',{type:'application/json'});
+  if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else Object.assign(document.createElement('a'),{href:URL.createObjectURL(f),download:f.name}).click()}};
+document.onchange=async e=>{const t=e.target;
+ if(t.id==='file')await addPhotos([...t.files]).catch(()=>say('No pude leer esa foto. Prueba con otra.'));
+ if(t.id==='f'){filter=t.value;render()}
+ if(t.id==='se'){season=t.value}
+ if(t.id==='add'&&t.value){mark(sel,[t.value]);render()}
+ if(t.id==='key')localStorage.key=t.value.trim();
+ if(t.id==='bgai')localStorage.bg=t.checked?'1':'0';
+ if(t.id==='ai')localStorage.tipo=t.checked?'1':'0';
+ if(t.id==='imp')try{const n=JSON.parse(await t.files[0].text());
+  if(!n.uses||!n.items.every(i=>/^data:image\/jpeg;base64,[\w+\/=]+$/.test(i.img)))throw 0;D=n;save();say('Copia restaurada')}catch{say('Ese archivo no es una copia válida')}};
+
+const icon=canvas(180,180),g=icon.getContext('2d');g.fillStyle='#2746d8';g.fillRect(0,0,180,180);g.font='100px sans-serif';g.textAlign='center';g.fillText('👕',90,125);$('#ic').href=icon.toDataURL();
+render();
+if(localStorage.busy){localStorage[localStorage.busy]='0';delete localStorage.busy;say('La IA cerró la app, así que desactivé ese paso. Revisa tu armario.',8000)}
+</script></body></html>
