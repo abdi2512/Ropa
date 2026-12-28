@@ -43,14 +43,14 @@ const CATS=['Superior','Inferior','Vestido','Calzado','Tercera pieza','Accesorio
 const SEAS=['Todo el año','Calor','Fresco'];
 const COLS={negro:'#151515',blanco:'#f4f4f2',crema:'#efe6cc','gris claro':'#c4c6c8',gris:'#85878a','gris oscuro':'#46484c',beige:'#d3bd98',camel:'#b0814f','marrón':'#654331',vinotinto:'#6e1a2e',rojo:'#c4232b',coral:'#ee7265',naranja:'#e97724',mostaza:'#c99a22',amarillo:'#f0d033','amarillo pastel':'#f5e9a0','verde menta':'#aadfc4',verde:'#2f8a48','verde oliva':'#6b6b34','verde oscuro':'#1e4a33',turquesa:'#24aeb0','azul bebé':'#bcd6ee','azul cielo':'#79b8e8',azul:'#2a67b8','azul rey':'#2339b0','azul marino':'#1b2547',denim:'#54708f',lila:'#bfa6dc',morado:'#6b3a94','rosa pastel':'#f4c3cf',rosa:'#e57f9f',fucsia:'#cc2378'};
 const NEU=['negro','blanco','crema','gris claro','gris','gris oscuro','beige','camel','marrón','azul marino','denim'];
-const PR={Franela:'Superior',Sudadera:'Superior',Camisa:'Superior',Blusa:'Superior','Suéter':'Tercera pieza','Cárdigan':'Tercera pieza',Blazer:'Tercera pieza',Top:'Superior','Pantalón':'Inferior',Jean:'Inferior',Short:'Inferior',Falda:'Inferior',Vestido:'Vestido',Zapatos:'Calzado','Zapatos deportivos':'Calzado',Sandalias:'Calzado',Botas:'Calzado',Chaqueta:'Tercera pieza',Abrigo:'Tercera pieza',Bolso:'Accesorio',Gorra:'Accesorio',Accesorio:'Accesorio'};
+const PR={Franela:'Superior',Sudadera:'Superior',Camisa:'Superior',Blusa:'Superior','Suéter':'Tercera pieza','Cárdigan':'Tercera pieza',Blazer:'Tercera pieza',Top:'Superior','Pantalón':'Inferior',Jean:'Inferior',Mono:'Inferior',Short:'Inferior',Falda:'Inferior',Vestido:'Vestido',Zapatos:'Calzado','Zapatos deportivos':'Calzado',Sandalias:'Calzado',Botas:'Calzado',Chaqueta:'Tercera pieza',Abrigo:'Tercera pieza',Bolso:'Accesorio',Gorra:'Accesorio',Accesorio:'Accesorio'};
 const DEF={Superior:'Franela',Inferior:'Pantalón',Vestido:'Vestido',Calzado:'Zapatos','Tercera pieza':'Chaqueta',Accesorio:'Accesorio'};
 const ROLES=['Prenda principal','Tercera pieza','Ambas'];
 const roleOf=i=>i.role||(i.cat==='Tercera pieza'?ROLES[1]:ROLES[0]);
 const fits=(i,c)=>{const up=i.cat==='Superior'||i.cat==='Tercera pieza';
  if(c==='Superior')return up&&roleOf(i)!==ROLES[1];if(c==='Tercera pieza')return up&&roleOf(i)!==ROLES[0];return i.cat===c};
 const STY=['Casual','Deportivo','Formal'];
-const styleOf=i=>i.style||(/^(Camisa|Blusa|Blazer|Pantalón|Vestido|Zapatos)$/.test(i.kind)?'Formal':/^(Short|Zapatos deportivos)$/.test(i.kind)?'Deportivo':'Casual');
+const styleOf=i=>i.kind==='Mono'?'Deportivo':i.style||(/^(Camisa|Blusa|Blazer|Pantalón|Vestido|Zapatos)$/.test(i.kind)?'Formal':/^(Short|Zapatos deportivos)$/.test(i.kind)?'Deportivo':'Casual');
 let est='';
 function autoName(k,c){const fem=/^(Franela|Sudadera|Camisa|Blusa|Falda|Chaqueta|Gorra|Sandalias|Botas)$/.test(k),pl=/^(Zapatos|Sandalias|Botas)/.test(k);
  if(/^(negro|blanco|rojo|amarillo|morado)$/.test(c)){if(fem)c=c.slice(0,-1)+'a';if(pl)c+='s'}return k+' '+c}
@@ -164,6 +164,7 @@ function edit(it,raw){return new Promise(done=>{
  <div class="row"><button class="p" id="ok">Guardar</button><button id="no">Cancelar</button>${old?'<button id="del">Eliminar</button>':''}</div>`;
  const show=u=>$('#pv').src=it.img=u, st=t=>$('#st').textContent=t;
  $('#k').addEventListener('change',()=>$('#ro').value=roleOf({cat:PR[$('#k').value]}));
+ $('#k').addEventListener('change',()=>{const k=$('#k').value;$('#es2').value=styleOf({kind:k});$('#es2').disabled=k==='Mono'});$('#es2').disabled=it.kind==='Mono';
  $('#k').onchange=$('#co').onchange=()=>$('#n').value=autoName($('#k').value,$('#co').value);
  if(raw)$('#raw').onclick=()=>show(raw);
  $('#rep').onchange=async e=>{if(e.target.files[0])show(await fit(e.target.files[0]))};
@@ -197,6 +198,7 @@ function suggest(){
   if(!formal&&!(season==='Fresco'&&Math.random()<.5))third=est!=='Deportivo'&&/^(Franela|Top)$/.test(o[0].kind)&&Math.random()<.35?D.items.filter(i=>i.kind==='Camisa'&&fits(i,'Tercera pieza')):[];
   third=third.filter(i=>i!==o[0]&&!(i.kind==='Camisa'&&o[0].kind==='Camisa'));
   if(third.length&&season!=='Calor')o.push(pick(third));
+  if(o.some(i=>i.kind==='Mono')&&o.some(i=>styleOf(i)==='Formal'))continue; // el mono no va con piezas formales
   const why=harmony(o);if(!why)continue; // si los colores chocan, se descarta
   const score=o.reduce((s,i)=>s*weight(i),1)*(.6+Math.random()*.4);
   found.set(o.map(i=>i.id).sort().join(),{o,score,why})}
