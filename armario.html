@@ -23,7 +23,7 @@ button,select,input,.btn{font:inherit;min-height:44px;border-radius:10px;border:
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;background:var(--card);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 nav button{flex:1;padding:4px;font-size:14px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
-.cal button{padding:0;min-width:0}.cal .u{background:#dbe2ff;font-weight:700}.cal .sel{outline:3px solid var(--ac)}
+.cal button{padding:0;min-width:0}.cal .u{background:#dbe2ff;font-weight:700}.cal .pl{border:2px dashed var(--ac)}.cal .sel{outline:3px solid var(--ac)}
 dialog{width:94%;max-height:90vh;border:0;border-radius:16px;padding:16px;background:var(--bg);color:var(--ink)}
 dialog img{width:100%;max-height:40vh;object-fit:contain;background:#fff}
 dialog label{display:block;margin-top:8px}dialog input:not([type=checkbox]),dialog select{width:100%}
@@ -191,22 +191,16 @@ function suggest(){
   if(!useD&&(!top.length||!bot.length))break;
   const o=useD?[pick(dress)]:[pick(top),pick(bot)];
   if(by('Calzado').length)o.push(pick(by('Calzado')));
-  // tercera pieza: en formal sí; en casual o deportivo solo si hace fresco, y no siempre
-  const formal=est?est==='Formal':styleOf(o[0])==='Formal';
-  // una camisa puede ir abierta sobre franela en un look casual
-  let third=by('Tercera pieza');
-  if(!formal&&!(season==='Fresco'&&Math.random()<.5))third=est!=='Deportivo'&&/^(Franela|Top)$/.test(o[0].kind)&&Math.random()<.35?D.items.filter(i=>i.kind==='Camisa'&&fits(i,'Tercera pieza')):[];
-  third=third.filter(i=>i!==o[0]&&!(i.kind==='Camisa'&&o[0].kind==='Camisa'));
-  let extra=false;if(third.length&&season!=='Calor'&&Math.random()<.5){o.push(pick(third));extra=true}
+
   if(o.some(i=>i.kind==='Mono')&&o.some(i=>styleOf(i)==='Formal'))continue; // el mono no va con piezas formales
   const why=harmony(o);if(!why)continue; // si los colores chocan, se descarta
   const score=o.reduce((s,i)=>s*weight(i),1)*(.6+Math.random()*.4);
-  found.set(o.map(i=>i.id).sort().join(),{o,score,why,extra})}
+  found.set(o.map(i=>i.id).sort().join(),{o,score,why})}
  // hasta 12, repartiendo prendas para que no se parezcan tanto
  const rest=[...found.values()],seen={};looks=[];
  while(rest.length&&looks.length<12){
   const val=l=>l.score/l.o.reduce((s,i)=>s*(1+(seen[i.id]||0)),1);
-  rest.sort((a,b)=>val(b)-val(a));const l=rest.shift();if(l.extra&&looks.filter(x=>x.extra).length>=3)continue;looks.push(l);l.o.forEach(i=>seen[i.id]=(seen[i.id]||0)+1)}}
+  rest.sort((a,b)=>val(b)-val(a));const l=rest.shift();looks.push(l);l.o.forEach(i=>seen[i.id]=(seen[i.id]||0)+1)}}
 function hue(n){const[r,g,b]=[1,3,5].map(i=>parseInt(COLS[n].substr(i,2),16)),M=Math.max(r,g,b),d=M-Math.min(r,g,b)||1;
  return 60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4)}
 function harmony(o){const all=[...new Set(o.map(i=>i.color))],neu=all.filter(c=>NEU.includes(c)||!COLS[c]),col=all.filter(c=>!neu.includes(c));
@@ -217,6 +211,23 @@ function harmony(o){const all=[...new Set(o.map(i=>i.color))],neu=all.filter(c=>
  return'Tonos vecinos: '+col.join(' y ')}
 function mark(date,ids){D.uses[date]=[...new Set([...(D.uses[date]||[]),...ids])];save()}
 
+const planHTML=p=>`<h2>${esc(p.date.split('-').reverse().join('/'))}</h2><div class="grid">${p.ids.map(id=>D.items.find(i=>i.id===id)).filter(Boolean).map(card).join('')}</div><div class="row">${p.date<=today()?`<button class="p" data-used="${esc(p.id)}">Lo usé</button>`:''}<button data-drop="${esc(p.id)}">Quitar</button></div>`;
+function ask(ids){return new Promise(done=>{
+ const third=D.items.filter(i=>fits(i,'Tercera pieza')&&!ids.includes(i.id));
+ if(!third.length)return done(ids);
+ let result=null;const end=r=>{result=r;dlg.close()};
+ dlg.innerHTML=`<h2>¿Quieres agregar tercera pieza?</h2><div class="row"><button class="p" id="yes">Sí</button><button id="nop">No</button><button id="cx">Cancelar</button></div><div class="grid" id="third"></div>`;
+ $('#nop').onclick=()=>end(ids);$('#cx').onclick=()=>end(null);
+ $('#yes').onclick=()=>{$('#third').innerHTML=third.map(card).join('');dlg.querySelectorAll('#third button').forEach(b=>b.onclick=()=>end([...ids,b.dataset.id]))};
+ dlg.onclose=()=>done(result);if(!dlg.open)dlg.showModal()})}
+function own(){
+ dlg.innerHTML=`<h2>Mi outfit</h2><label>Día<input type="date" id="od" value="${today()}"></label><div class="grid">${D.items.filter(i=>!(i.cat==='Tercera pieza'&&roleOf(i)===ROLES[1])).map(i=>`<label class="it"><img src="${i.img}" alt=""><input type="checkbox" value="${esc(i.id)}"> ${esc(i.name||i.cat)}</label>`).join('')}</div><p id="oe" role="status"></p><div class="row"><button class="p" id="os">Guardar</button><button id="oc">Cancelar</button></div>`;
+ $('#oc').onclick=()=>dlg.close();
+ $('#os').onclick=async()=>{let ids=[...dlg.querySelectorAll('input:checked')].map(x=>x.value),date=$('#od').value;
+  if(!date||!ids.length)return $('#oe').textContent='Elige el día y al menos una prenda.';
+  dlg.onclose=null;const had=D.items.some(i=>fits(i,'Tercera pieza')&&!ids.includes(i.id));ids=await ask(ids);if(!had)dlg.close();if(!ids)return render();
+  (D.mine||=[]).push({id:String(Date.now()),date,ids});save();render();say('Outfit guardado. Lo verás aquí y en el Calendario')};
+ dlg.onclose=render;dlg.showModal()}
 const card=i=>`<button class="it" data-id="${esc(i.id)}"><img src="${i.img}" alt=""><b>${esc(i.name||i.cat)}</b><small>${esc(i.color)}${lastUse(i.id)?', usado '+lastUse(i.id).slice(5).split('-').reverse().join('/'):''}</small></button>`;
 function render(){
  $('#nav').innerHTML=['Armario','Outfits','Calendario','Ajustes'].map(t=>`<button class="${t===tab?'on':''}" data-tab="${t}">${t}</button>`).join('');
@@ -228,15 +239,17 @@ function render(){
   <div class="row"><select id="f" aria-label="Filtrar"><option value="">Todas</option>${opts(CATS,filter)}</select></div>
   <div class="grid">${list.map(card).join('')}</div>${list.length?'':'<p>Fotografía tu primera prenda, extendida sobre un fondo liso que contraste.</p>'}`}
  if(tab==='Outfits'){
-  h+=`<div class="row"><select id="se" aria-label="Clima"><option value="">Cualquier clima</option>${opts(SEAS.slice(1),season)}</select><select id="es" aria-label="Estilo"><option value="">Cualquier estilo</option>${opts(STY,est)}</select><button class="p" id="gen">Crear outfits</button></div>`;
+  h+=`<div class="row"><select id="se" aria-label="Clima"><option value="">Cualquier clima</option>${opts(SEAS.slice(1),season)}</select><select id="es" aria-label="Estilo"><option value="">Cualquier estilo</option>${opts(STY,est)}</select><button class="p" id="gen">Crear outfits</button><button id="own">Crear el mío</button></div>`;
   if(looks.length)h+=`<p>${looks.length} combinaciones${looks.length<6?'. Para ver más, añade prendas de colores neutros':''}</p>`;
   h+=looks.map((l,n)=>`<h2>Outfit ${n+1}</h2><p>${l.o.map(i=>`<span style="display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid #999;margin-right:4px;background:${COLS[i.color]||'#ccc'}"></span>`).join('')} ${esc(l.why)}</p><div class="grid">${l.o.map(card).join('')}</div><div class="row"><button class="p" data-wear="${n}">Lo uso hoy</button></div>`).join('')||'<p>Toca Crear outfits. Si no sale ninguno, necesitas una parte de arriba y una de abajo cuyos colores combinen.</p>'}
+ if(tab==='Outfits'&&D.mine?.length)h+='<h1>Mis outfits</h1>'+[...D.mine].sort((a,b)=>a.date.localeCompare(b.date)).map(planHTML).join('');
  if(tab==='Calendario'){
   const y=month.getFullYear(),m=month.getMonth(),off=(new Date(y,m,1).getDay()+6)%7;
   h+=`<div class="row"><button data-m="-1" aria-label="Mes anterior">‹</button><h2>${month.toLocaleDateString('es',{month:'long',year:'numeric'})}</h2><button data-m="1" aria-label="Mes siguiente">›</button></div><div class="cal">${[...'LMMJVSD'].map(d=>`<b>${d}</b>`).join('')}${'<i></i>'.repeat(off)}`;
-  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=new Date(y,m,d).toLocaleDateString('sv');h+=`<button data-d="${k}" class="${D.uses[k]?.length?'u':''} ${k===sel?'sel':''}">${d}</button>`}
+  for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=new Date(y,m,d).toLocaleDateString('sv');h+=`<button data-d="${k}" class="${D.uses[k]?.length?'u':''} ${k===sel?'sel':''} ${D.mine?.some(p=>p.date===k)?'pl':''}">${d}</button>`}
   const used=D.items.filter(i=>D.uses[sel]?.includes(i.id));
   h+=`</div><h2>${sel.split('-').reverse().join('/')}</h2><div class="grid">${used.map(card).join('')}</div><div class="row">${sel<=today()?'<select id="add"><option value="">Añadir prenda usada…</option>'+D.items.map(i=>`<option value="${esc(i.id)}">${esc(i.name||i.cat+' '+i.color)}</option>`).join('')+'</select>':''}${used.length?'<button id="clr">Borrar este día</button>':''}</div>`}
+ if(tab==='Calendario')h+=(D.mine||[]).filter(p=>p.date===sel).map(planHTML).join('');
  if(tab==='Ajustes')h+=`<p>Tus prendas se guardan en este teléfono. Haz una copia de vez en cuando: si borras los datos de Safari, se pierden.</p>
   <p><label><input type="checkbox" id="bgai" ${localStorage.bg!=='0'?'checked':''}> Quitar el fondo con IA </label></p>
   <p><label><input type="checkbox" id="ai" ${localStorage.tipo!=='0'?'checked':''}> Identificar el tipo de prenda con IA </label></p>
@@ -248,9 +261,12 @@ function render(){
 document.onclick=e=>{const b=e.target.closest('button');if(!b||dlg.contains(b))return;const d=b.dataset;
  if(d.tab){tab=d.tab;render()}
  else if(d.id)edit({...D.items.find(i=>i.id===d.id)}).then(()=>{looks=[];render()});
- else if(d.wear){mark(today(),looks[d.wear].o.map(i=>i.id));say('Registrado hoy. Saldrá menos durante unos días');render()}
+ else if(d.wear)ask(looks[d.wear].o.map(i=>i.id)).then(ids=>{if(ids){mark(today(),ids);say('Registrado hoy. Saldrá menos durante unos días')}render()});
  else if(d.m){month=new Date(month.getFullYear(),month.getMonth()+ +d.m,1);render()}
  else if(d.d){sel=d.d;render()}
+ else if(b.id==='own')own();
+ else if(d.used){const p=D.mine.find(x=>x.id===d.used);mark(p.date,p.ids);D.mine=D.mine.filter(x=>x!==p);save();render()}
+ else if(d.drop){D.mine=D.mine.filter(x=>x.id!==d.drop);save();render()}
  else if(b.id==='snap')camera();
  else if(b.id==='rev')review();
  else if(b.id==='gen'){suggest();render()}
